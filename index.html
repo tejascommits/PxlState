@@ -1,0 +1,3326 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>POW-01 · USB Power Bench</title>
+  <style>
+    :root {
+      color-scheme: light;
+      /* Warm anodized aluminum & drafting paper palette */
+      --chassis: #e9e6dd;
+      --panel: #f4f2eb;
+      --panel-alt: #dfdcd1;
+      --ink: #181916;
+      --ink-2: #4a4c45;
+      --ink-3: #76786e;
+      --rule: #181916;
+      --rule-soft: #c7c3b5;
+
+      /* Classic LCD meter bay */
+      --lcd-bg: #d4dcc6;
+      --lcd-bg-2: #cad3ba;
+      --lcd-ink: #172016;
+      --lcd-ghost: rgba(23, 32, 22, 0.14);
+
+      /* Safety & instrument pen inks */
+      --orange: #e8481c;
+      --orange-soft: rgba(232, 72, 28, 0.14);
+      --green: #146c43;
+      --green-soft: rgba(20, 108, 67, 0.13);
+      --blue: #0b57d0;
+      --amber: #a85b00;
+
+      /* Chart paper */
+      --paper: #f7f5ef;
+      --grid-minor: #e4e0d3;
+      --grid-major: #cbc5b4;
+
+      --mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+      --sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background-color: var(--chassis);
+      background-image: radial-gradient(rgba(24, 25, 22, 0.08) 1px, transparent 1px);
+      background-size: 16px 16px;
+      color: var(--ink);
+      font-family: var(--sans);
+      line-height: 1.38;
+      padding: 18px 18px 34px;
+    }
+
+    .bench {
+      width: min(1220px, 100%);
+      margin: 0 auto;
+      display: grid;
+      gap: 14px;
+    }
+
+    .num { font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--mono); }
+
+    /* Top Nameplate Bar */
+    .nameplate {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--panel);
+      border: 2px solid var(--rule);
+      padding: 10px 14px;
+      box-shadow: 4px 4px 0 var(--rule);
+    }
+
+    .model-tag {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .badge-model {
+      background: var(--ink);
+      color: var(--panel);
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 0.88rem;
+      letter-spacing: 0.08em;
+      padding: 5px 9px;
+      flex-shrink: 0;
+    }
+
+    .title-block {
+      min-width: 0;
+    }
+
+    .title-block h1 {
+      margin: 0;
+      font-size: 0.96rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .device-meta {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--ink-2);
+      margin-top: 2px;
+      flex-wrap: wrap;
+    }
+
+    .led {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      border: 1.5px solid var(--rule);
+      background: #9ca396;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .led.live { background: #1ea65b; box-shadow: 0 0 0 2px rgba(30, 166, 91, 0.25); }
+    .led.warn { background: #e89b1c; }
+    .led.err  { background: var(--orange); }
+
+    /* Hardware Pushbutton Controls */
+    .switch-bank {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      border: 1.5px solid var(--rule);
+      background: var(--panel-alt);
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: 0;
+      border-right: 1px solid var(--rule-soft);
+      background: transparent;
+      color: var(--ink-2);
+      font-family: var(--mono);
+      font-size: 0.73rem;
+      font-weight: 700;
+      padding: 6px 9px;
+      cursor: pointer;
+    }
+
+    .seg-btn:last-child { border-right: 0; }
+    .seg-btn.active {
+      background: var(--ink);
+      color: var(--panel);
+    }
+
+    .hw-btn {
+      appearance: none;
+      border: 1.5px solid var(--rule);
+      background: var(--panel);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 6px 11px;
+      cursor: pointer;
+      box-shadow: 2px 2px 0 var(--rule);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+    }
+
+    .hw-btn:hover { background: #fffdf7; }
+    .hw-btn:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--rule); }
+    .hw-btn.accent { background: var(--orange); color: #fff; }
+    .hw-btn.accent:hover { background: #d63f16; }
+    .hw-btn.active-hold { background: #f2cf5b; color: var(--ink); }
+    .hw-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: 2px 2px 0 var(--rule); }
+
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--orange);
+      outline-offset: 2px;
+    }
+
+    /* Main Instrument Face (LCD Bezel + Schematic Bus) */
+    .instrument-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 960px) {
+      .instrument-grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 2px solid var(--rule);
+      box-shadow: 4px 4px 0 var(--rule);
+      min-width: 0;
+    }
+
+    .panel-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 12px;
+      border-bottom: 1.5px solid var(--rule);
+      background: var(--panel-alt);
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .unit-exact {
+      text-transform: none;
+    }
+
+    .lcd-frame {
+      padding: 12px;
+      background: #222420;
+      border-top: 0;
+    }
+
+    .lcd-screen {
+      background:
+        repeating-linear-gradient(0deg, rgba(23, 32, 22, 0.025) 0px, rgba(23, 32, 22, 0.025) 1px, transparent 1px, transparent 3px),
+        linear-gradient(180deg, var(--lcd-bg), var(--lcd-bg-2));
+      color: var(--lcd-ink);
+      border: 2px solid #0e100d;
+      padding: 14px 16px 12px;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.22);
+      display: grid;
+      gap: 12px;
+    }
+
+    .lcd-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+    }
+
+    .annunciators {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .ann {
+      color: var(--lcd-ghost);
+      padding: 1px 5px;
+      border: 1px solid transparent;
+    }
+
+    .ann.on {
+      color: var(--lcd-ink);
+      border-color: var(--lcd-ink);
+      background: rgba(23, 32, 22, 0.08);
+    }
+
+    .ann.on-warn {
+      color: #fff;
+      background: var(--orange);
+      border-color: var(--lcd-ink);
+    }
+
+    .lcd-main-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .hero-readout {
+      font-family: var(--mono);
+      font-size: clamp(2.6rem, 5vw, 3.8rem);
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1;
+    }
+
+    .hero-unit {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0;
+      margin-left: 4px;
+    }
+
+    .lcd-secondary {
+      text-align: right;
+      font-family: var(--mono);
+    }
+
+    .sec-big {
+      font-size: 1.35rem;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .sec-small {
+      font-size: 0.72rem;
+      opacity: 0.78;
+      margin-top: 2px;
+    }
+
+    /* Segmented LCD bargraph meter */
+    .lcd-meter-wrap {
+      display: grid;
+      gap: 4px;
+    }
+
+    .lcd-segments {
+      display: grid;
+      grid-template-columns: repeat(24, 1fr);
+      gap: 3px;
+      height: 18px;
+    }
+
+    .lcd-seg {
+      background: var(--lcd-ghost);
+      border: 1px solid rgba(23, 32, 22, 0.1);
+    }
+
+    .lcd-seg.filled {
+      background: var(--lcd-ink);
+      border-color: var(--lcd-ink);
+    }
+
+    .lcd-seg.filled-drain {
+      background: var(--orange);
+      border-color: var(--lcd-ink);
+    }
+
+    .lcd-scale {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 0.66rem;
+      font-weight: 700;
+      opacity: 0.75;
+    }
+
+    .lcd-sub-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-top: 1.5px solid rgba(23, 32, 22, 0.35);
+      padding-top: 10px;
+      gap: 10px;
+      font-family: var(--mono);
+    }
+
+    @media (max-width: 560px) {
+      .lcd-sub-strip { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .sub-k {
+      font-size: 0.64rem;
+      letter-spacing: 0.08em;
+      opacity: 0.7;
+      text-transform: uppercase;
+    }
+
+    .sub-v {
+      font-size: 1.05rem;
+      font-weight: 800;
+      margin-top: 1px;
+    }
+
+    /* Live Hardware Schematic Bus */
+    .bus-body {
+      padding: 14px;
+      display: grid;
+      gap: 12px;
+      align-content: space-between;
+      height: calc(100% - 31px);
+    }
+
+    .schematic-box {
+      background: var(--paper);
+      border: 1.5px solid var(--rule);
+      padding: 10px;
+    }
+
+    .schematic-box svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .flow-line {
+      stroke-dasharray: 7 5;
+      animation: flow-fwd 0.9s linear infinite;
+    }
+
+    .flow-line.drain {
+      stroke-dasharray: 7 5;
+      animation: flow-rev 0.75s linear infinite;
+    }
+
+    .flow-line.idle {
+      animation: none;
+    }
+
+    @keyframes flow-fwd {
+      from { stroke-dashoffset: 24; }
+      to   { stroke-dashoffset: 0; }
+    }
+
+    @keyframes flow-rev {
+      from { stroke-dashoffset: 0; }
+      to   { stroke-dashoffset: 24; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .flow-line, .flow-line.drain { animation: none; }
+    }
+
+    .verdict-strip {
+      border: 1.5px solid var(--rule);
+      padding: 10px 12px;
+      background: var(--panel-alt);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .verdict-strip.charge { background: var(--green-soft); border-color: var(--green); }
+    .verdict-strip.drain  { background: var(--orange-soft); border-color: var(--orange); }
+
+    .verdict-headline {
+      font-weight: 800;
+      font-size: 0.92rem;
+    }
+
+    .verdict-note {
+      font-size: 0.78rem;
+      color: var(--ink-2);
+      margin-top: 2px;
+    }
+
+    .stamp {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 3px 8px;
+      border: 2px solid var(--ink);
+      text-transform: uppercase;
+      white-space: nowrap;
+      transform: rotate(-2deg);
+      background: var(--paper);
+    }
+
+    .stamp.ok { color: var(--green); border-color: var(--green); }
+    .stamp.bad { color: var(--orange); border-color: var(--orange); }
+    .stamp.slow { color: var(--amber); border-color: var(--amber); }
+
+    /* Compact Instrument Specs Row */
+    .spec-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border: 2px solid var(--rule);
+      background: var(--panel);
+      box-shadow: 4px 4px 0 var(--rule);
+    }
+
+    @media (max-width: 780px) {
+      .spec-strip { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .spec-cell {
+      padding: 11px 14px;
+      border-right: 1.5px solid var(--rule);
+      min-width: 0;
+    }
+
+    .spec-cell:last-child { border-right: 0; }
+
+    @media (max-width: 780px) {
+      .spec-cell:nth-child(2n) { border-right: 0; }
+      .spec-cell:nth-child(-n+2) { border-bottom: 1.5px solid var(--rule); }
+    }
+
+    .spec-k {
+      font-family: var(--mono);
+      font-size: 0.67rem;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      color: var(--ink-3);
+      text-transform: uppercase;
+    }
+
+    .spec-v {
+      font-family: var(--mono);
+      font-size: 1.18rem;
+      font-weight: 800;
+      margin-top: 3px;
+    }
+
+    .spec-sub {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--ink-2);
+      margin-top: 2px;
+      overflow-wrap: anywhere;
+    }
+
+    /* Chart Paper Strip Recorders */
+    .recorders-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 960px) {
+      .recorders-grid { grid-template-columns: 1fr; }
+    }
+
+    .paper-chart {
+      margin: 12px;
+      background-color: var(--paper);
+      background-image:
+        linear-gradient(var(--grid-major) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(var(--grid-minor) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px);
+      background-size: 80px 50px, 80px 50px, 16px 10px, 16px 10px;
+      border: 1.5px solid var(--rule);
+      height: 214px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .paper-chart svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Bottom Matrix + Thermal Tape */
+    .bottom-row {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 1020px) {
+      .bottom-row { grid-template-columns: 1fr; }
+    }
+
+    .snap-controls {
+      padding: 12px;
+      border-bottom: 1.5px solid var(--rule-soft);
+      display: grid;
+      gap: 8px;
+    }
+
+    .snap-form {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .snap-input {
+      flex: 1;
+      min-width: 160px;
+      border: 1.5px solid var(--rule);
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      padding: 7px 10px;
+    }
+
+    .chip-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      border: 1px dashed var(--rule);
+      background: transparent;
+      color: var(--ink-2);
+      font-family: var(--mono);
+      font-size: 0.71rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      cursor: pointer;
+    }
+
+    .chip:hover { background: var(--panel-alt); color: var(--ink); border-style: solid; }
+
+    .matrix-scroll {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 0.77rem;
+      white-space: nowrap;
+    }
+
+    th {
+      text-align: left;
+      padding: 8px 10px;
+      font-size: 0.68rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+      background: var(--panel-alt);
+      border-bottom: 1.5px solid var(--rule);
+    }
+
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px dashed var(--rule-soft);
+    }
+
+    tbody tr:last-child td { border-bottom: 0; }
+
+    .del-x {
+      appearance: none;
+      border: 1px solid var(--rule);
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      cursor: pointer;
+    }
+
+    .del-x:hover { background: var(--orange); color: #fff; border-color: var(--orange); }
+
+    /* Thermal Receipt Log Tape */
+    .tape-body {
+      background: var(--paper);
+      padding: 10px 12px;
+      max-height: 300px;
+      overflow-y: auto;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+    }
+
+    .tape-row {
+      padding: 7px 0;
+      border-bottom: 1px dashed var(--grid-major);
+      display: grid;
+      grid-template-columns: 62px 1fr;
+      gap: 8px;
+      align-items: start;
+    }
+
+    .tape-row:last-child { border-bottom: 0; }
+
+    .tape-ts { color: var(--ink-3); font-weight: 700; }
+    .tape-title { font-weight: 700; color: var(--ink); }
+    .tape-row.ok .tape-title { color: var(--green); }
+    .tape-row.bad .tape-title { color: var(--orange); }
+    .tape-row.warn .tape-title { color: var(--amber); }
+    .tape-detail { color: var(--ink-2); font-size: 0.72rem; margin-top: 2px; overflow-wrap: anywhere; }
+
+    .empty {
+      padding: 20px 10px;
+      text-align: center;
+      color: var(--ink-3);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+    }
+
+    /* Footer */
+    .foot {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--ink-2);
+      padding: 2px 2px 0;
+    }
+
+    .polarity-select {
+      border: 1.5px solid var(--rule);
+      background: var(--panel);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 7px;
+    }
+
+    /* Raw Dumpsys Dialog */
+    .h-verdict {
+      border: 2px solid var(--rule);
+      padding: 12px 14px;
+      background: var(--panel);
+      display: grid;
+      gap: 9px;
+    }
+
+    .h-verdict.ok {
+      background: var(--green-soft);
+      border-color: var(--green);
+    }
+
+    .h-verdict.warn {
+      background: rgba(168, 91, 0, 0.11);
+      border-color: var(--amber);
+    }
+
+    .h-verdict.replace {
+      background: var(--orange-soft);
+      border-color: var(--orange);
+    }
+
+    .h-verdict-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: nowrap;
+    }
+
+    .h-verdict-top > div:first-child {
+      min-width: 0;
+      flex: 1;
+    }
+
+    @media (max-width: 560px) {
+      .h-verdict-top {
+        flex-wrap: wrap;
+      }
+    }
+
+    .h-verdict-k {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+    }
+
+    .h-verdict-title {
+      font-family: var(--mono);
+      font-size: 1.08rem;
+      font-weight: 800;
+      margin-top: 2px;
+      color: var(--ink);
+    }
+
+    .h-verdict-sub {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      line-height: 1.45;
+      color: var(--ink-2);
+      margin-top: 3px;
+    }
+
+    .h-ruler {
+      display: grid;
+      gap: 4px;
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: var(--ink-2);
+      padding-top: 22px;
+      position: relative;
+    }
+
+    .h-ruler-track {
+      position: relative;
+      height: 14px;
+      border: 1.5px solid var(--rule);
+      background: linear-gradient(
+        90deg,
+        rgba(232, 72, 28, 0.30) 0% 50%,
+        rgba(168, 91, 0, 0.28) 50% 62.5%,
+        rgba(20, 108, 67, 0.30) 62.5% 100%
+      );
+    }
+
+    .h-ruler-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      background: rgba(24, 25, 22, 0.14);
+      border-right: 2px solid var(--ink);
+      pointer-events: none;
+    }
+
+    .h-ruler-tick {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      border-left: 1.5px dashed rgba(24, 25, 22, 0.45);
+      pointer-events: none;
+    }
+
+    .h-ruler-pin {
+      position: absolute;
+      top: -5px;
+      bottom: -5px;
+      width: 4px;
+      background: var(--ink);
+      transform: translateX(-50%);
+      z-index: 2;
+      box-shadow: 0 0 0 1.5px var(--paper);
+    }
+
+    .h-ruler-tag {
+      position: absolute;
+      top: 0;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: var(--panel);
+      font-family: var(--mono);
+      font-size: 0.66rem;
+      font-weight: 800;
+      line-height: 1;
+      padding: 3px 6px;
+      white-space: nowrap;
+      z-index: 3;
+    }
+
+    .h-ruler-tag.align-right {
+      transform: translateX(-100%);
+    }
+
+    .h-ruler-tag.align-left {
+      transform: translateX(0%);
+    }
+
+    .h-ruler-tag::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -4px;
+      transform: translateX(-50%);
+      border-left: 4px solid transparent;
+      border-right: 4px solid transparent;
+      border-top: 4px solid var(--ink);
+    }
+
+    .h-ruler-tag.align-right::after {
+      left: auto;
+      right: 2px;
+      transform: none;
+    }
+
+    .h-ruler-tag.align-left::after {
+      left: 2px;
+      transform: none;
+    }
+
+    .h-ruler-labels {
+      position: relative;
+      height: 14px;
+      margin-top: 2px;
+    }
+
+    .h-ruler-labels span {
+      position: absolute;
+      top: 0;
+      white-space: nowrap;
+    }
+
+    .health-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 560px) {
+      .health-grid { grid-template-columns: 1fr; }
+    }
+
+    .h-card {
+      background: var(--panel);
+      border: 1.5px solid var(--rule);
+      padding: 10px 12px;
+    }
+
+    .h-card.lcd {
+      background: var(--lcd-bg);
+      color: var(--lcd-ink);
+    }
+
+    .h-k {
+      font-family: var(--mono);
+      font-size: 0.66rem;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+
+    .h-card.lcd .h-k { color: rgba(23, 32, 22, 0.72); }
+
+    .h-v {
+      font-family: var(--mono);
+      font-size: 1.45rem;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    .h-sub {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--ink-2);
+      margin-top: 3px;
+    }
+
+    .h-card.lcd .h-sub { color: rgba(23, 32, 22, 0.8); }
+
+    .h-note {
+      background: var(--panel-alt);
+      border: 1.5px dashed var(--rule);
+      padding: 9px 11px;
+      font-family: var(--mono);
+      font-size: 0.73rem;
+      line-height: 1.48;
+      color: var(--ink-2);
+    }
+
+    .h-cal-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 10px 12px;
+      border: 1.5px solid var(--rule);
+      background: var(--panel);
+    }
+
+    .h-cal-row input {
+      width: 108px;
+      border: 1.5px solid var(--rule);
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-weight: 700;
+      padding: 4px 7px;
+    }
+
+    .wl-section {
+      background: var(--panel);
+      border: 1.5px solid var(--rule);
+      padding: 12px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .wl-title {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .wl-sub {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--ink-2);
+      line-height: 1.45;
+    }
+
+    .wl-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .wl-row input {
+      flex: 1;
+      min-width: 140px;
+      border: 1.5px solid var(--rule);
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      padding: 6px 9px;
+    }
+
+    .wl-msg {
+      padding: 8px 10px;
+      border: 1.5px solid var(--rule);
+      font-family: var(--mono);
+      font-size: 0.73rem;
+      line-height: 1.4;
+      background: var(--paper);
+    }
+
+    .wl-msg.ok {
+      border-color: var(--green);
+      background: var(--green-soft);
+      color: var(--green);
+      font-weight: 700;
+    }
+
+    .wl-qr-wrap {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .wl-qr-box {
+      width: 172px;
+      height: 172px;
+      background: #ffffff;
+      border: 2px solid var(--rule);
+      padding: 6px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .wl-qr-box svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .wl-qr-info {
+      flex: 1;
+      min-width: 210px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .wl-msg.err {
+      border-color: var(--orange);
+      background: var(--orange-soft);
+      color: var(--orange);
+      font-weight: 700;
+    }
+
+    .demo-bar {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #f2e5bc;
+      border: 2px solid var(--rule);
+      padding: 8px 14px;
+      box-shadow: 4px 4px 0 var(--rule);
+      font-family: var(--mono);
+      font-size: 0.74rem;
+    }
+
+    .demo-bar.visible { display: flex; }
+
+    .demo-badge {
+      background: var(--ink);
+      color: #f2e5bc;
+      font-weight: 800;
+      padding: 2px 7px;
+      letter-spacing: 0.06em;
+      margin-right: 6px;
+    }
+
+    .dl-card {
+      background: var(--panel);
+      border: 1.5px solid var(--rule);
+      padding: 12px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .dl-cmd {
+      background: #181916;
+      color: #f4f2eb;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      padding: 9px 11px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .dl-link {
+      display: inline-block;
+      text-decoration: none;
+    }
+
+    dialog {
+      width: min(760px, 94vw);
+      max-height: 82vh;
+      padding: 0;
+      border: 2px solid var(--rule);
+      box-shadow: 8px 8px 0 var(--rule);
+      background: var(--panel);
+      color: var(--ink);
+      overflow: hidden;
+    }
+
+    dialog::backdrop {
+      background: rgba(24, 25, 22, 0.58);
+    }
+
+    .dlg-body {
+      background: var(--paper);
+      padding: 14px 16px;
+      overflow: auto;
+      max-height: calc(82vh - 46px);
+    }
+
+    pre {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .c-ok { color: var(--green); font-weight: 700; }
+    .c-bad { color: var(--orange); font-weight: 700; }
+    .c-amber { color: var(--amber); font-weight: 700; }
+    .c-blue { color: var(--blue); }
+  </style>
+</head>
+<body>
+  <main class="bench">
+    <!-- Hardware Nameplate & Switch Bank -->
+    <header class="nameplate">
+      <div class="model-tag">
+        <div class="badge-model">POW-01</div>
+        <div class="title-block">
+          <h1>USB Power Bench</h1>
+          <div class="device-meta">
+            <span class="led" id="connLed"></span>
+            <span id="deviceText">INIT · WAITING FOR BRIDGE</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="switch-bank">
+        <div class="seg-group" role="group" aria-label="Sampling rate">
+          <button type="button" class="seg-btn" data-ms="1000">1S</button>
+          <button type="button" class="seg-btn active" data-ms="1500">1.5S</button>
+          <button type="button" class="seg-btn" data-ms="3000">3S</button>
+          <button type="button" class="seg-btn" data-ms="5000">5S</button>
+        </div>
+        <button id="pauseBtn" type="button" class="hw-btn">PAUSE</button>
+        <button id="wirelessBtn" type="button" class="hw-btn">WIRELESS</button>
+        <button id="healthBtn" type="button" class="hw-btn">HEALTH</button>
+        <button id="rawBtn" type="button" class="hw-btn">DETAILS</button>
+        <button id="getAppBtn" type="button" class="hw-btn accent" style="display:none">GET LOCAL APP</button>
+      </div>
+    </header>
+
+    <div class="demo-bar" id="demoBar" role="status">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <span class="demo-badge">DEMO</span>
+        <span><strong>Preview with sample phone data.</strong> Download the local app to read your real Android phone.</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <div class="seg-group" role="group" aria-label="Demo scenario">
+          <button type="button" class="seg-btn active" data-demo="wall">Wall 45W</button>
+          <button type="button" class="seg-btn" data-demo="usb">USB 2.5W</button>
+          <button type="button" class="seg-btn" data-demo="drain">Draining</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Primary Instrument Bay: LCD Multimeter + Live Power-Flow Schematic -->
+    <section class="instrument-grid">
+      <article class="panel">
+        <div class="panel-bar">
+          <span>Live Charging Speed</span>
+          <span id="lcdClock" class="num">--:--:--</span>
+        </div>
+        <div class="lcd-frame">
+          <div class="lcd-screen" aria-live="polite">
+            <div class="lcd-top">
+              <div class="annunciators">
+                <span class="ann" id="annUsb">USB</span>
+                <span class="ann" id="annWifi">WI-FI</span>
+                <span class="ann" id="annAc">AC</span>
+                <span class="ann" id="annFast">FAST</span>
+                <span class="ann" id="annChg">CHG</span>
+                <span class="ann" id="annDrn">DRN</span>
+                <span class="ann" id="annHold">HOLD</span>
+              </div>
+              <span id="annSession" class="num">T#— · 0s</span>
+            </div>
+
+            <div class="lcd-main-row">
+              <div class="hero-readout num" id="heroMa">--.--<span class="hero-unit">W</span></div>
+              <div class="lcd-secondary num">
+                <div class="sec-big" id="heroWatts">--- mA</div>
+                <div class="sec-small" id="heroRaw">Live watts into battery</div>
+              </div>
+            </div>
+
+            <div class="lcd-meter-wrap">
+              <div class="lcd-segments" id="lcdSegments" aria-hidden="true"></div>
+              <div class="lcd-scale num">
+                <span id="scaleMin">0</span>
+                <span id="scaleMid">MAX ALLOWED</span>
+                <span id="scaleMax">500 mA</span>
+              </div>
+            </div>
+
+            <div class="lcd-sub-strip num">
+              <div>
+                <div class="sub-k" id="lcdVbusLabel">CHARGER V</div>
+                <div class="sub-v" id="lcdVbus">-.---V</div>
+              </div>
+              <div>
+                <div class="sub-k">MAX LIMIT</div>
+                <div class="sub-v" id="lcdCap">-.--W</div>
+              </div>
+              <div>
+                <div class="sub-k">BATTERY %</div>
+                <div class="sub-v" id="lcdPct">--%</div>
+              </div>
+              <div>
+                <div class="sub-k">TEMP</div>
+                <div class="sub-v" id="lcdTemp">--.-°</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-bar">
+          <span>Power Flow (Laptop → Phone)</span>
+          <span id="busSource" class="num">IDLE</span>
+        </div>
+        <div class="bus-body">
+          <div class="schematic-box">
+            <svg viewBox="0 0 460 170" role="img" aria-label="Live power flow diagram from host port to phone battery">
+              <!-- Host Port Node -->
+              <rect x="10" y="34" width="118" height="92" fill="#e9e6dd" stroke="#181916" stroke-width="2" />
+              <rect x="10" y="34" width="118" height="22" fill="#181916" />
+              <text x="69" y="49" text-anchor="middle" fill="#f4f2eb" font-family="ui-monospace, monospace" font-size="10" font-weight="700">HOST PORT</text>
+              <text id="schPortId" x="69" y="78" text-anchor="middle" fill="#181916" font-family="ui-monospace, monospace" font-size="15" font-weight="800">T#—</text>
+              <text id="schCap" x="69" y="98" text-anchor="middle" fill="#4a4c45" font-family="ui-monospace, monospace" font-size="10" font-weight="700">CAP: — W</text>
+              <text id="schSpec" x="69" y="114" text-anchor="middle" fill="#76786e" font-family="ui-monospace, monospace" font-size="9">—V / —mA</text>
+
+              <!-- Cable Bus Line -->
+              <line x1="128" y1="80" x2="332" y2="80" stroke="#c7c3b5" stroke-width="6" />
+              <line id="schFlow" class="flow-line idle" x1="128" y1="80" x2="332" y2="80" stroke="#181916" stroke-width="3" />
+
+              <!-- Mid Cable Telemetry Tag -->
+              <rect x="174" y="24" width="112" height="38" fill="#f4f2eb" stroke="#181916" stroke-width="1.5" />
+              <text id="schVbus" x="230" y="40" text-anchor="middle" fill="#0b57d0" font-family="ui-monospace, monospace" font-size="12" font-weight="800">— V</text>
+              <text id="schMode" x="230" y="54" text-anchor="middle" fill="#4a4c45" font-family="ui-monospace, monospace" font-size="9" font-weight="700">NO LINK</text>
+              <line x1="230" y1="62" x2="230" y2="77" stroke="#181916" stroke-width="1.5" />
+
+              <!-- Direction Tag Below Bus -->
+              <rect x="166" y="102" width="128" height="28" fill="#d4dcc6" stroke="#181916" stroke-width="1.5" />
+              <text id="schCurrent" x="230" y="120" text-anchor="middle" fill="#172016" font-family="ui-monospace, monospace" font-size="11" font-weight="800">— mA · — W</text>
+              <line x1="230" y1="83" x2="230" y2="102" stroke="#181916" stroke-width="1.5" />
+
+              <!-- Phone Cell Node -->
+              <rect x="332" y="34" width="118" height="92" fill="#e9e6dd" stroke="#181916" stroke-width="2" />
+              <rect x="332" y="34" width="118" height="22" fill="#181916" />
+              <text id="schPhoneName" x="391" y="49" text-anchor="middle" fill="#f4f2eb" font-family="ui-monospace, monospace" font-size="10" font-weight="700">PHONE CELL</text>
+              <!-- Tiny battery outline inside phone node -->
+              <rect x="358" y="68" width="60" height="22" fill="#f7f5ef" stroke="#181916" stroke-width="1.5" />
+              <rect x="418" y="74" width="5" height="10" fill="#181916" />
+              <rect id="schBattFill" x="360" y="70" width="0" height="18" fill="#146c43" />
+              <text id="schBattPct" x="388" y="83" text-anchor="middle" fill="#181916" font-family="ui-monospace, monospace" font-size="10" font-weight="800">—%</text>
+              <text id="schCellV" x="391" y="106" text-anchor="middle" fill="#4a4c45" font-family="ui-monospace, monospace" font-size="10" font-weight="700">— V</text>
+              <text id="schDelta" x="391" y="119" text-anchor="middle" fill="#76786e" font-family="ui-monospace, monospace" font-size="9">Δ — mAh</text>
+
+              <!-- Footer scale line -->
+              <text x="10" y="154" fill="#76786e" font-family="ui-monospace, monospace" font-size="9" font-weight="700">LAST LIMIT UPDATE:</text>
+              <text id="schBroadcast" x="122" y="154" fill="#181916" font-family="ui-monospace, monospace" font-size="9" font-weight="700">—</text>
+            </svg>
+          </div>
+
+          <div class="verdict-strip" id="verdictStrip">
+            <div>
+              <div class="verdict-headline" id="verdictHead">Awaiting device connection</div>
+              <div class="verdict-note" id="verdictNote">Plug in an Android phone with USB Debugging enabled.</div>
+            </div>
+            <div class="stamp" id="verdictStamp">STANDBY</div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- 4-Cell Spec Strip -->
+    <section class="spec-strip num" aria-label="Detailed battery details">
+      <div class="spec-cell">
+        <div class="spec-k">Stored Charge</div>
+        <div class="spec-v" id="specMah">— mAh</div>
+        <div class="spec-sub" id="specDelta">Change this session: —</div>
+      </div>
+      <div class="spec-cell">
+        <div class="spec-k">Battery / Charger V</div>
+        <div class="spec-v" id="specVolts">— / —</div>
+        <div class="spec-sub" id="specHealth">Health: — · Status: —</div>
+      </div>
+      <div class="spec-cell">
+        <div class="spec-k">Temperature</div>
+        <div class="spec-v" id="specTemp">— / —</div>
+        <div class="spec-sub">Battery °C / Phone °C</div>
+      </div>
+      <div class="spec-cell">
+        <div class="spec-k">Live / Max Watts</div>
+        <div class="spec-v" id="specCap">— / —</div>
+        <div class="spec-sub" id="specTech">Fast: —</div>
+      </div>
+    </section>
+
+    <!-- Graph-Paper Chart Recorders -->
+    <section class="recorders-grid" aria-label="Live graphs">
+      <article class="panel">
+        <div class="panel-bar">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span id="stripATitle">Live Power Graph <span class="unit-exact">(W)</span></span>
+            <div class="seg-group" role="group" aria-label="Graph unit" style="border-width:1px">
+              <button type="button" class="seg-btn active" id="modeWBtn" style="padding:2px 7px;font-size:0.66rem">W</button>
+              <button type="button" class="seg-btn" id="modeMaBtn" style="padding:2px 7px;font-size:0.66rem">mA</button>
+            </div>
+          </div>
+          <span class="num unit-exact" id="currentStats">MIN — / MAX —</span>
+        </div>
+        <div class="paper-chart">
+          <svg id="currentChart" viewBox="0 0 640 214" preserveAspectRatio="none" role="img" aria-label="Charging speed graph"></svg>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-bar">
+          <span><span class="c-blue">Charger Voltage (V)</span> &amp; <span class="c-amber">Phone Temp (°C)</span></span>
+          <span class="num" id="vtStats">—</span>
+        </div>
+        <div class="paper-chart">
+          <svg id="vtChart" viewBox="0 0 640 214" preserveAspectRatio="none" role="img" aria-label="Voltage and temperature graph"></svg>
+        </div>
+      </article>
+    </section>
+
+    <!-- Port Test Matrix + Thermal Receipt Tape -->
+    <section class="bottom-row">
+      <article class="panel">
+        <div class="panel-bar">
+          <span>Saved Port Tests</span>
+          <button id="clearSnapsBtn" type="button" class="del-x" style="padding:2px 8px">CLEAR</button>
+        </div>
+        <div class="snap-controls">
+          <form class="snap-form" id="snapForm">
+            <input id="snapLabel" class="snap-input" type="text" maxlength="40" placeholder="PORT NAME (e.g. Type-C Left, Wall Charger)" aria-label="Snapshot label" />
+            <button id="saveSnapBtn" type="submit" class="hw-btn accent">SAVE TEST</button>
+          </form>
+          <div class="chip-row" aria-label="Quick port labels">
+            <button type="button" class="chip" data-preset="USB-A Port">USB-A Port</button>
+            <button type="button" class="chip" data-preset="Type-C (PD)">Type-C (PD)</button>
+            <button type="button" class="chip" data-preset="Type-C (USB 4)">Type-C (USB 4)</button>
+            <button type="button" class="chip" data-preset="Wall 100W">Wall 100W</button>
+          </div>
+        </div>
+        <div class="matrix-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Label</th>
+                <th>Time</th>
+                <th>Port</th>
+                <th>Max Limit</th>
+                <th>Charger V</th>
+                <th>Speed</th>
+                <th>Battery</th>
+                <th>Temp</th>
+                <th>Result</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="snapBody">
+              <tr><td colspan="10" class="empty">NO SAVED TESTS YET — SAVE ONE ON EACH PORT TO COMPARE.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-bar">
+          <span>Recent Events</span>
+          <span id="eventCount" class="num">0 LOGS</span>
+        </div>
+        <div class="tape-body" id="eventsList">
+          <div class="empty">TAPE EMPTY — WAITING FOR EVENTS.</div>
+        </div>
+      </article>
+    </section>
+
+    <footer class="foot">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <label for="polaritySelect">CURRENT SIGN:</label>
+        <select id="polaritySelect" class="polarity-select">
+          <option value="auto" selected>Default (Auto)</option>
+          <option value="neg_charge">Negative (−) = Charging</option>
+          <option value="pos_charge">Positive (+) = Charging</option>
+        </select>
+        <span style="color:var(--ink-3);font-size:0.68rem">Leave on Default (Auto) unless charging shows as draining.</span>
+      </div>
+      <div class="num" id="lastUpdateText">LAST POLL: --:--:--</div>
+    </footer>
+  </main>
+
+  <dialog id="wirelessDialog" aria-labelledby="wirelessDlgTitle">
+    <div class="panel-bar">
+      <span id="wirelessDlgTitle">Wireless Debugging (Monitor While Using a Wall Charger)</span>
+      <div style="display:flex;gap:6px">
+        <button id="refreshWirelessBtn" type="button" class="del-x" style="padding:2px 8px">REFRESH</button>
+        <button id="closeWirelessBtn" type="button" class="del-x" style="padding:2px 8px">CLOSE</button>
+      </div>
+    </div>
+    <div class="dlg-body" id="wirelessBody" style="display:grid;gap:12px">
+      <div class="empty">Checking wireless devices…</div>
+    </div>
+  </dialog>
+
+  <dialog id="healthDialog" aria-labelledby="healthDlgTitle">
+    <div class="panel-bar">
+      <span id="healthDlgTitle">Battery Health &amp; Replacement Check</span>
+      <div style="display:flex;gap:6px">
+        <button id="refreshHealthBtn" type="button" class="del-x" style="padding:2px 8px">CHECK AGAIN</button>
+        <button id="closeHealthBtn" type="button" class="del-x" style="padding:2px 8px">CLOSE</button>
+      </div>
+    </div>
+    <div class="dlg-body" id="healthBody" style="display:grid;gap:12px">
+      <div class="empty">Checking your phone's battery health…</div>
+    </div>
+  </dialog>
+
+  <dialog id="dlDialog" aria-labelledby="dlDlgTitle">
+    <div class="panel-bar">
+      <span id="dlDlgTitle">Run POW-01 Locally with Your Real Android Phone</span>
+      <button id="closeDlBtn" type="button" class="del-x" style="padding:2px 8px">CLOSE</button>
+    </div>
+    <div class="dlg-body" style="display:grid;gap:12px">
+      <div class="dl-card">
+        <div class="wl-title">Why a local app?</div>
+        <div class="wl-sub">A website on the internet cannot read your phone's USB cable directly for security reasons. Run the tiny Python script on your own laptop (Windows, Mac, or Linux) — it stays 100% private on <strong>127.0.0.1</strong>.</div>
+      </div>
+      <div class="dl-card">
+        <div class="wl-title">Step 1 · Download Both Files Into One Folder</div>
+        <div class="wl-row">
+          <a class="hw-btn accent dl-link" href="./server.py" download="server.py">DOWNLOAD server.py</a>
+          <a class="hw-btn dl-link" href="./index.html" download="index.html">DOWNLOAD index.html</a>
+          <a class="hw-btn dl-link" href="https://github.com/tejascommits/pow-01-usb-power-bench" target="_blank" rel="noopener noreferrer">VIEW ON GITHUB</a>
+        </div>
+      </div>
+      <div class="dl-card">
+        <div class="wl-title">Step 2 · Run in Terminal (Requires Python 3 + adb)</div>
+        <div class="dl-cmd">
+          <code>python server.py</code>
+          <button type="button" class="del-x" id="copyCmdBtn" style="padding:2px 8px">COPY</button>
+        </div>
+        <div class="wl-sub">Optional for QR wireless pairing: <strong>pip install qrcode</strong>. Then turn on <strong>Developer options → USB debugging</strong> on your phone and open <strong>http://127.0.0.1:8765</strong>.</div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="rawDialog" aria-labelledby="rawDlgTitle">
+    <div class="panel-bar">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span id="rawDlgTitle">Phone Battery Details</span>
+        <div class="seg-group" role="group" aria-label="Log view mode" style="border-width:1px">
+          <button type="button" class="seg-btn active" id="rawReadableBtn" style="padding:2px 8px;font-size:0.66rem">READABLE</button>
+          <button type="button" class="seg-btn" id="rawOriginalBtn" style="padding:2px 8px;font-size:0.66rem">ORIGINAL</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button id="copyRawBtn" type="button" class="del-x" style="padding:2px 8px">COPY</button>
+        <button id="closeRawBtn" type="button" class="del-x" style="padding:2px 8px">CLOSE</button>
+      </div>
+    </div>
+    <div class="dlg-body" id="rawBody">
+      <div id="rawReadable" style="display:grid;gap:10px"></div>
+      <pre id="rawPre" style="display:none">Loading…</pre>
+    </div>
+  </dialog>
+
+  <script>
+    const SEG_COUNT = 24;
+    const SVG_NS = "http://www.w3.org/2000/svg";
+
+    // Auto-enable interactive Demo Mode when hosted without a local Python ADB backend
+    const IS_LOCAL_HOST = ["127.0.0.1", "localhost", ""].includes(location.hostname);
+    let DEMO_MODE = !IS_LOCAL_HOST;
+    let demoScenario = "wall";
+    let demoStartEpoch = Date.now() / 1000;
+    let demoCounterMah = 3840;
+    let demoHistory = [];
+    let demoSnapshots = [];
+    let demoEvents = [];
+    let demoQr = { active: false, status: "idle", message: "", remaining_sec: 0 };
+
+    function _demoNowTime() {
+      const d = new Date();
+      return d.toTimeString().slice(0, 8);
+    }
+
+    function _demoFullTime() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${d.toTimeString().slice(0, 8)}`;
+    }
+
+    function _seedDemoHistory(sc) {
+      demoHistory = [];
+      demoStartEpoch = Date.now() / 1000 - 28;
+      const nowSec = Date.now() / 1000;
+      for (let i = 18; i >= 0; i--) {
+        const t = new Date((nowSec - i * 1.5) * 1000).toTimeString().slice(0, 8);
+        const jitter = Math.sin(i * 0.7) * (sc === "wall" ? 180 : 18);
+        const rawMa = sc === "wall" ? Math.round(-5400 + jitter) : (sc === "usb" ? Math.round(-410 + jitter) : Math.round(290 + jitter));
+        const chgV = sc === "wall" ? 11.0 : 5.006;
+        const battV = sc === "wall" ? 4.21 : (sc === "usb" ? 3.84 : 3.79);
+        const temp = sc === "wall" ? 35.4 + (18 - i) * 0.04 : (sc === "usb" ? 31.2 : 33.8);
+        demoHistory.push({
+          short_ts: t,
+          epoch: nowSec - i * 1.5,
+          battery_current_ma: rawMa,
+          charger_v: chgV,
+          voltage_v: battV,
+          battery_temp_c: Number(temp.toFixed(1)),
+          phone_temp_c: Number((temp + 1.4).toFixed(1)),
+          max_power_w: sc === "wall" ? 45.0 : 2.5,
+          level: sc === "wall" ? 68 : 42,
+          charge_counter_mah: demoCounterMah,
+        });
+      }
+      demoEvents = [
+        {
+          id: "demo-1",
+          ts: _demoNowTime(),
+          level: sc === "drain" ? "bad" : "ok",
+          title: sc === "wall" ? "Demo: Wall charger connected (Wi-Fi)" : (sc === "usb" ? "Demo: Laptop USB port connected" : "Demo: Net draining on weak USB"),
+          detail: sc === "wall" ? "AC • 45.0 W max • wireless preview" : (sc === "usb" ? "USB • 2.5 W max" : "Using more power than port supplies"),
+        },
+      ];
+    }
+
+    function _buildDemoSample() {
+      const sc = demoScenario;
+      const now = Date.now() / 1000;
+      const wave = Math.sin(now * 0.9);
+      const isWall = sc === "wall";
+      const isDrain = sc === "drain";
+      const rawMa = isWall ? Math.round(-5320 + wave * 240) : (isDrain ? Math.round(285 + wave * 40) : Math.round(-410 + wave * 35));
+      const battV = isWall ? Number((4.215 + wave * 0.012).toFixed(3)) : (isDrain ? Number((3.782 + wave * 0.006).toFixed(3)) : Number((3.845 + wave * 0.008).toFixed(3)));
+      const chgV = isWall ? 11.0 : Number((5.004 + wave * 0.008).toFixed(3));
+      const bTemp = isWall ? Number((36.1 + wave * 0.2).toFixed(1)) : (isDrain ? Number((34.2 + wave * 0.1).toFixed(1)) : Number((31.2 + wave * 0.1).toFixed(1)));
+      const pTemp = Number((bTemp + 1.5).toFixed(1));
+      const maxW = isWall ? 45.0 : 2.5;
+      const maxMa = isWall ? 4100 : 500;
+      const maxV = isWall ? 11.0 : 5.0;
+      const netW = Number(((rawMa / 1000) * battV).toFixed(2));
+      if (!isDrain) demoCounterMah += isWall ? 2 : 0;
+      else demoCounterMah = Math.max(2000, demoCounterMah - 1);
+
+      const sample = {
+        ts: _demoFullTime(),
+        short_ts: _demoNowTime(),
+        epoch: now,
+        adb_found: true,
+        connected: true,
+        state: "device",
+        device: {
+          serial: isWall ? "192.168.1.42:5555" : "DEMO-USB-001",
+          state: "device",
+          connection: isWall ? "wifi" : "usb",
+          model: "DEMO-PHONE",
+          product: "demo",
+          device: "demo",
+          transport_id: isWall ? "8" : "2",
+        },
+        battery: {
+          is_oplus: true,
+          is_miui: false,
+          is_vivo: false,
+          neg_means_charging: true,
+          current_source: "demo",
+          charger_v_is_spec: isWall,
+          plug_type: isWall ? 1 : 2,
+          plug_label: isWall ? "AC" : "USB",
+          ac_powered: isWall,
+          usb_powered: !isWall,
+          wireless_powered: false,
+          dock_powered: false,
+          fast_charger: isWall,
+          charger_technology: isWall ? 1 : 0,
+          charger_mv: Math.round(chgV * 1000),
+          charger_v: chgV,
+          battery_current_ma: rawMa,
+          net_power_w: netW,
+          max_charging_current_ua: maxMa * 1000,
+          max_charging_current_ma: maxMa,
+          max_charging_voltage_uv: maxV * 1000000,
+          max_charging_voltage_v: maxV,
+          max_power_w: maxW,
+          max_current_broadcast_ts: "+0d0h42m10s120ms",
+          charge_counter_mah: demoCounterMah,
+          counter_unreliable: false,
+          level: isWall ? 68 : 42,
+          scale: 100,
+          voltage_mv: Math.round(battV * 1000),
+          voltage_v: battV,
+          battery_temp_c: bTemp,
+          phone_temp_c: pTemp,
+          status_code: 2,
+          status_label: "Charging",
+          health_code: 2,
+          health_label: "Good",
+          technology: "Li-poly",
+        },
+        session_mah_delta: isWall ? Math.round((now - demoStartEpoch) * 1.4) : (isDrain ? -Math.round((now - demoStartEpoch) * 0.12) : Math.round((now - demoStartEpoch) * 0.08)),
+        session_elapsed_sec: Math.round(now - demoStartEpoch),
+        error: null,
+      };
+      demoHistory.push({
+        short_ts: sample.short_ts,
+        epoch: now,
+        battery_current_ma: rawMa,
+        charger_v: chgV,
+        voltage_v: battV,
+        battery_temp_c: bTemp,
+        phone_temp_c: pTemp,
+        max_power_w: maxW,
+        level: sample.battery.level,
+        charge_counter_mah: demoCounterMah,
+      });
+      if (demoHistory.length > 60) demoHistory.shift();
+      return sample;
+    }
+
+    function _demoResponse(data, status = 200) {
+      return new Response(JSON.stringify(data), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    const _nativeFetch = window.fetch.bind(window);
+    async function apiFetch(url, opts = {}) {
+      if (!DEMO_MODE) {
+        try {
+          const r = await _nativeFetch(url, opts);
+          if (r.ok || url !== "/api/state") return r;
+          DEMO_MODE = true;
+          enableDemoUI();
+        } catch (_) {
+          if (url === "/api/state") {
+            DEMO_MODE = true;
+            enableDemoUI();
+          } else {
+            throw _;
+          }
+        }
+      }
+
+      const path = String(url).split("?")[0];
+      const method = (opts.method || "GET").toUpperCase();
+      let body = {};
+      if (opts.body) {
+        try { body = JSON.parse(opts.body); } catch (_) {}
+      }
+
+      if (path === "/api/state") {
+        if (!demoHistory.length) _seedDemoHistory(demoScenario);
+        return _demoResponse({ latest: _buildDemoSample(), history: demoHistory, events: demoEvents, snapshots: demoSnapshots });
+      }
+      if (path === "/api/health") {
+        return _demoResponse({
+          ok: true,
+          ts: _demoFullTime(),
+          model: "DEMO-PHONE",
+          android_health_label: "Good",
+          android_health_code: 2,
+          technology: "Li-poly",
+          design_mah: 5500,
+          last_learned_mah: 5280,
+          min_learned_mah: 5250,
+          max_learned_mah: 5310,
+          live_counter_mah: demoCounterMah,
+          live_level: 68,
+          live_implied_mah: 5280,
+          live_ratio_pct: 96.0,
+          peak_100_mah: 5290,
+          peak_100_ts: "Sample log",
+          peak_100_volt_mv: 4480,
+          peak_100_ratio_pct: 96.2,
+          high_pct_avg_mah: 5240,
+          high_pct_samples: 240,
+          high_pct_ratio_pct: 95.3,
+          exact_soh_pct: 96.0,
+          soh_source: "Demo sample data",
+          exact_cycle_count: 142,
+          cycle_source: "Demo sample data",
+          sysfs_blocked: false,
+          counter_scaled_warning: false,
+          sysfs: { charge_full: null, charge_full_design: null, cycle_count: null, battery_soh: null },
+          note: "This is sample demo data. Click GET LOCAL APP to read real battery health from your own Android phone.",
+        });
+      }
+      if (path === "/api/raw") {
+        return _demoResponse({
+          ts: _demoFullTime(),
+          raw: "Current Battery Service state (DEMO DATA):\n  AC powered: " + (demoScenario === "wall") + "\n  USB powered: " + (demoScenario !== "wall") + "\n  level: " + (demoScenario === "wall" ? 68 : 42) + "\n  health: 2\n  technology: Li-poly\n\nDownload server.py to view your real phone report.",
+        });
+      }
+      if (path === "/api/snapshot" && method === "POST") {
+        const s = _buildDemoSample();
+        const b = s.battery;
+        const snap = {
+          id: "d-" + Math.random().toString(36).slice(2, 7),
+          label: (body.label || `Demo ${demoSnapshots.length + 1}`).slice(0, 40),
+          ts: s.short_ts,
+          transport_id: s.device.transport_id,
+          plug_label: b.plug_label,
+          max_charging_voltage_v: b.max_charging_voltage_v,
+          max_charging_current_ma: b.max_charging_current_ma,
+          max_power_w: b.max_power_w,
+          charger_v: b.charger_v,
+          charger_v_is_spec: b.charger_v_is_spec,
+          battery_current_ma: b.battery_current_ma,
+          net_power_w: b.net_power_w,
+          fast_charger: b.fast_charger,
+          level: b.level,
+          battery_temp_c: b.battery_temp_c,
+          phone_temp_c: b.phone_temp_c,
+          is_oplus: true,
+          neg_means_charging: true,
+        };
+        demoSnapshots.push(snap);
+        demoEvents.unshift({ id: snap.id, ts: snap.ts, level: "info", title: `Saved demo test: ${snap.label}`, detail: `${b.max_power_w} W limit • ${-b.battery_current_ma} mA` });
+        return _demoResponse({ snapshot: snap, snapshots: demoSnapshots });
+      }
+      if (path === "/api/snapshots/clear") {
+        demoSnapshots = [];
+        return _demoResponse({ ok: true });
+      }
+      if (path.startsWith("/api/snapshots/") && method === "DELETE") {
+        const id = path.split("/").pop();
+        demoSnapshots = demoSnapshots.filter((x) => x.id !== id);
+        return _demoResponse({ ok: true });
+      }
+      if (path === "/api/wireless") {
+        return _demoResponse({
+          ok: true,
+          devices: [{ serial: "192.168.1.42:5555", state: "device", connection: "wifi", model: "DEMO-PHONE", transport_id: "8" }],
+          mdns: [{ name: "adb-DEMO-PHONE", type: "connect", endpoint: "192.168.1.42:37777" }],
+          usb_device: null,
+          usb_ip: null,
+        });
+      }
+      if (path === "/api/wireless/qr/status") {
+        return _demoResponse({ ok: true, active: false, status: "idle", message: "", svg: "", remaining_sec: 0 });
+      }
+      if (path.startsWith("/api/wireless/")) {
+        return _demoResponse({ ok: false, error: "Live ADB wireless pairing requires running server.py locally (click GET LOCAL APP)." }, 400);
+      }
+      return _demoResponse({ ok: false, error: "Not available in demo mode" }, 404);
+    }
+
+    function enableDemoUI() {
+      const bar = document.getElementById("demoBar");
+      const btn = document.getElementById("getAppBtn");
+      if (bar) bar.classList.add("visible");
+      if (btn) btn.style.display = "inline-block";
+    }
+
+    const els = {
+      connLed: document.getElementById("connLed"),
+      deviceText: document.getElementById("deviceText"),
+      pauseBtn: document.getElementById("pauseBtn"),
+      wirelessBtn: document.getElementById("wirelessBtn"),
+      wirelessDialog: document.getElementById("wirelessDialog"),
+      refreshWirelessBtn: document.getElementById("refreshWirelessBtn"),
+      closeWirelessBtn: document.getElementById("closeWirelessBtn"),
+      wirelessBody: document.getElementById("wirelessBody"),
+      healthBtn: document.getElementById("healthBtn"),
+      healthDialog: document.getElementById("healthDialog"),
+      refreshHealthBtn: document.getElementById("refreshHealthBtn"),
+      closeHealthBtn: document.getElementById("closeHealthBtn"),
+      healthBody: document.getElementById("healthBody"),
+      rawBtn: document.getElementById("rawBtn"),
+      rawDialog: document.getElementById("rawDialog"),
+      rawReadableBtn: document.getElementById("rawReadableBtn"),
+      rawOriginalBtn: document.getElementById("rawOriginalBtn"),
+      rawReadable: document.getElementById("rawReadable"),
+      copyRawBtn: document.getElementById("copyRawBtn"),
+      closeRawBtn: document.getElementById("closeRawBtn"),
+      rawPre: document.getElementById("rawPre"),
+      lcdClock: document.getElementById("lcdClock"),
+      annUsb: document.getElementById("annUsb"),
+      annWifi: document.getElementById("annWifi"),
+      annAc: document.getElementById("annAc"),
+      annFast: document.getElementById("annFast"),
+      annChg: document.getElementById("annChg"),
+      annDrn: document.getElementById("annDrn"),
+      annHold: document.getElementById("annHold"),
+      annSession: document.getElementById("annSession"),
+      heroMa: document.getElementById("heroMa"),
+      heroWatts: document.getElementById("heroWatts"),
+      heroRaw: document.getElementById("heroRaw"),
+      lcdSegments: document.getElementById("lcdSegments"),
+      scaleMin: document.getElementById("scaleMin"),
+      scaleMid: document.getElementById("scaleMid"),
+      scaleMax: document.getElementById("scaleMax"),
+      lcdVbusLabel: document.getElementById("lcdVbusLabel"),
+      lcdVbus: document.getElementById("lcdVbus"),
+      lcdCap: document.getElementById("lcdCap"),
+      lcdPct: document.getElementById("lcdPct"),
+      lcdTemp: document.getElementById("lcdTemp"),
+      busSource: document.getElementById("busSource"),
+      schPortId: document.getElementById("schPortId"),
+      schCap: document.getElementById("schCap"),
+      schSpec: document.getElementById("schSpec"),
+      schFlow: document.getElementById("schFlow"),
+      schVbus: document.getElementById("schVbus"),
+      schMode: document.getElementById("schMode"),
+      schCurrent: document.getElementById("schCurrent"),
+      schPhoneName: document.getElementById("schPhoneName"),
+      schBattFill: document.getElementById("schBattFill"),
+      schBattPct: document.getElementById("schBattPct"),
+      schCellV: document.getElementById("schCellV"),
+      schDelta: document.getElementById("schDelta"),
+      schBroadcast: document.getElementById("schBroadcast"),
+      verdictStrip: document.getElementById("verdictStrip"),
+      verdictHead: document.getElementById("verdictHead"),
+      verdictNote: document.getElementById("verdictNote"),
+      verdictStamp: document.getElementById("verdictStamp"),
+      specMah: document.getElementById("specMah"),
+      specDelta: document.getElementById("specDelta"),
+      specVolts: document.getElementById("specVolts"),
+      specHealth: document.getElementById("specHealth"),
+      specTemp: document.getElementById("specTemp"),
+      specCap: document.getElementById("specCap"),
+      specTech: document.getElementById("specTech"),
+      currentChart: document.getElementById("currentChart"),
+      vtChart: document.getElementById("vtChart"),
+      currentStats: document.getElementById("currentStats"),
+      stripATitle: document.getElementById("stripATitle"),
+      modeWBtn: document.getElementById("modeWBtn"),
+      modeMaBtn: document.getElementById("modeMaBtn"),
+      vtStats: document.getElementById("vtStats"),
+      snapForm: document.getElementById("snapForm"),
+      snapLabel: document.getElementById("snapLabel"),
+      saveSnapBtn: document.getElementById("saveSnapBtn"),
+      clearSnapsBtn: document.getElementById("clearSnapsBtn"),
+      snapBody: document.getElementById("snapBody"),
+      eventsList: document.getElementById("eventsList"),
+      eventCount: document.getElementById("eventCount"),
+      polaritySelect: document.getElementById("polaritySelect"),
+      lastUpdateText: document.getElementById("lastUpdateText"),
+    };
+
+    // Build 24 physical LCD meter segments
+    const segNodes = [];
+    for (let i = 0; i < SEG_COUNT; i++) {
+      const d = document.createElement("div");
+      d.className = "lcd-seg";
+      els.lcdSegments.append(d);
+      segNodes.push(d);
+    }
+
+    let paused = false;
+    let pollMs = 1500;
+    let chartMode = "w"; // "w" (live Watts) or "ma" (milliamps)
+    let timerId = null;
+    let lastPayload = null;
+
+    function svgEl(tag, attrs = {}) {
+      const n = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+      return n;
+    }
+
+    function setHero(val, unit) {
+      els.heroMa.textContent = "";
+      els.heroMa.append(document.createTextNode(val));
+      const s = document.createElement("span");
+      s.className = "hero-unit";
+      s.textContent = unit;
+      els.heroMa.append(s);
+    }
+
+    function normMa(rawMa, negDefault) {
+      if (rawMa === null || rawMa === undefined) return null;
+      const mode = els.polaritySelect.value;
+      const negIsChg = mode === "neg_charge" || (mode === "auto" && Boolean(negDefault));
+      return negIsChg ? -rawMa : rawMa;
+    }
+
+    function fmtDur(sec) {
+      if (!sec) return "0s";
+      if (sec < 60) return `${sec}s`;
+      const m = Math.floor(sec / 60), s = sec % 60;
+      if (m < 60) return `${m}m ${s}s`;
+      return `${Math.floor(m / 60)}h ${m % 60}m`;
+    }
+
+    function updateLcdBar(val, maxCap, unit = "W") {
+      const cap = unit === "W" ? Math.max(2.5, maxCap || 2.5) : Math.max(500, maxCap || 500);
+      els.scaleMax.textContent = unit === "W" ? `${cap.toFixed(1)} W` : `${cap} mA`;
+      if (val === null) {
+        segNodes.forEach((n) => (n.className = "lcd-seg"));
+        els.scaleMid.textContent = "NO SIGNAL";
+        return;
+      }
+      const ratio = Math.min(1, Math.abs(val) / cap);
+      const count = Math.abs(val) < 0.01 ? 0 : Math.max(1, Math.round(ratio * SEG_COUNT));
+      const cls = val >= 0 ? "lcd-seg filled" : "lcd-seg filled-drain";
+      segNodes.forEach((n, idx) => {
+        n.className = idx < count ? cls : "lcd-seg";
+      });
+      els.scaleMid.textContent = val < 0
+        ? `DRAINING ${Math.round(ratio * 100)}% OF MAX`
+        : `${Math.round(ratio * 100)}% OF MAX`;
+    }
+
+    function renderCurrentChart(history, isOplus) {
+      const svg = els.currentChart;
+      svg.textContent = "";
+      const W = 640, H = 214, padL = 50, padR = 16, padT = 18, padB = 24;
+      const iW = W - padL - padR, iH = H - padT - padB;
+      const isWatt = chartMode === "w";
+      const pts = history
+        .map((h) => {
+          const ma = normMa(h.battery_current_ma, isOplus);
+          if (ma === null) return null;
+          if (isWatt) {
+            return h.voltage_v !== null ? Number(((ma / 1000) * h.voltage_v).toFixed(2)) : null;
+          }
+          return ma;
+        })
+        .filter((v) => v !== null);
+
+      if (pts.length < 2) {
+        const latestB = lastPayload?.latest?.battery;
+        const noSensor = lastPayload?.latest?.connected && latestB && latestB.battery_current_ma === null;
+        const t = svgEl("text", { x: W / 2, y: H / 2, fill: "#76786e", "font-family": "ui-monospace, monospace", "font-size": 12, "font-weight": 700, "text-anchor": "middle" });
+        t.textContent = noSensor
+          ? "THIS PHONE DOES NOT SHARE LIVE W / mA OVER ADB"
+          : (isWatt ? "COLLECTING LIVE WATTS…" : "COLLECTING CURRENT TRACE…");
+        svg.append(t);
+        els.currentStats.textContent = noSensor ? "NOT SHARED" : "MIN — / MAX —";
+        return;
+      }
+
+      const rawMin = Math.min(0, ...pts);
+      const rawMax = Math.max(0, ...pts);
+      const span = isWatt ? Math.max(2, rawMax - rawMin) : Math.max(120, rawMax - rawMin);
+      const minY = isWatt
+        ? Math.min(-0.5, Math.floor((rawMin - span * 0.14) * 2) / 2)
+        : Math.min(-40, Math.floor((rawMin - span * 0.14) / 20) * 20);
+      const maxY = isWatt
+        ? Math.max(1.0, Math.ceil((rawMax + span * 0.14) * 2) / 2)
+        : Math.max(60, Math.ceil((rawMax + span * 0.14) / 20) * 20);
+      const yOf = (v) => padT + ((maxY - v) / (maxY - minY)) * iH;
+      const xOf = (i) => padL + (i / (pts.length - 1)) * iW;
+      const y0 = yOf(0);
+
+      // 0-line emphasized like a strip recorder reference
+      svg.append(svgEl("line", { x1: padL, x2: W - padR, y1: y0, y2: y0, stroke: "#181916", "stroke-width": 1.3, "stroke-dasharray": "5 3" }));
+
+      // Y axis labels
+      for (const v of [maxY, 0, minY]) {
+        const y = yOf(v);
+        const lbl = svgEl("text", { x: padL - 7, y: y + 4, fill: "#181916", "font-family": "ui-monospace, monospace", "font-size": 10, "font-weight": 700, "text-anchor": "end" });
+        lbl.textContent = isWatt ? `${v > 0 ? "+" : ""}${v.toFixed(1)}W` : `${v > 0 ? "+" : ""}${Math.round(v)}`;
+        svg.append(lbl);
+      }
+
+      // Ink segments (green for charging, safety orange for draining)
+      for (let i = 1; i < pts.length; i++) {
+        const x1 = xOf(i - 1), y1 = yOf(pts[i - 1]);
+        const x2 = xOf(i), y2 = yOf(pts[i]);
+        const avg = (pts[i - 1] + pts[i]) / 2;
+        const pen = avg >= 0 ? "#146c43" : "#e8481c";
+        const wash = avg >= 0 ? "rgba(20, 108, 67, 0.12)" : "rgba(232, 72, 28, 0.15)";
+        svg.append(svgEl("polygon", { points: `${x1},${y0} ${x1},${y1} ${x2},${y2} ${x2},${y0}`, fill: wash }));
+        svg.append(svgEl("line", { x1, y1, x2, y2, stroke: pen, "stroke-width": 2.4, "stroke-linecap": "square" }));
+      }
+
+      // Pen tip dot
+      const last = pts[pts.length - 1];
+      const lx = xOf(pts.length - 1), ly = yOf(last);
+      svg.append(svgEl("circle", { cx: lx, cy: ly, r: 4.5, fill: last >= 0 ? "#146c43" : "#e8481c", stroke: "#181916", "stroke-width": 1.5 }));
+
+      // Time ticks
+      const t1 = svgEl("text", { x: padL, y: H - 7, fill: "#4a4c45", "font-family": "ui-monospace, monospace", "font-size": 10, "font-weight": 700 });
+      t1.textContent = history[0]?.short_ts || "";
+      const t2 = svgEl("text", { x: W - padR, y: H - 7, fill: "#4a4c45", "font-family": "ui-monospace, monospace", "font-size": 10, "font-weight": 700, "text-anchor": "end" });
+      t2.textContent = history[history.length - 1]?.short_ts || "";
+      svg.append(t1, t2);
+
+      const mn = Math.min(...pts), mx = Math.max(...pts);
+      els.currentStats.textContent = isWatt
+        ? `MIN ${mn > 0 ? "+" : ""}${mn.toFixed(2)} / MAX ${mx > 0 ? "+" : ""}${mx.toFixed(2)} W`
+        : `MIN ${mn > 0 ? "+" : ""}${mn} / MAX ${mx > 0 ? "+" : ""}${mx} mA`;
+    }
+
+    function renderVTChart(history) {
+      const svg = els.vtChart;
+      svg.textContent = "";
+      const W = 640, H = 214, padL = 48, padR = 46, padT = 18, padB = 24;
+      const iW = W - padL - padR, iH = H - padT - padB;
+      const vPts = history.map((h) => h.charger_v).filter((v) => v !== null);
+      const tPts = history.map((h) => h.phone_temp_c ?? h.battery_temp_c).filter((v) => v !== null);
+
+      if (vPts.length < 2 && tPts.length < 2) {
+        const t = svgEl("text", { x: W / 2, y: H / 2, fill: "#76786e", "font-family": "ui-monospace, monospace", "font-size": 12, "font-weight": 700, "text-anchor": "middle" });
+        t.textContent = "COLLECTING VOLTAGE / TEMP…";
+        svg.append(t);
+        els.vtStats.textContent = "—";
+        return;
+      }
+
+      const vMin = vPts.length ? Math.min(4.6, Math.min(...vPts) - 0.1) : 4.5;
+      const vMax = vPts.length ? Math.max(5.4, Math.max(...vPts) + 0.1) : 5.5;
+      const tMin = tPts.length ? Math.floor(Math.min(...tPts) - 2) : 25;
+      const tMax = tPts.length ? Math.ceil(Math.max(...tPts) + 2) : 45;
+      const xOf = (i, len) => padL + (len <= 1 ? iW : (i / (len - 1)) * iW);
+      const yV = (v) => padT + ((vMax - v) / Math.max(0.1, vMax - vMin)) * iH;
+      const yT = (t) => padT + ((tMax - t) / Math.max(1, tMax - tMin)) * iH;
+
+      for (const f of [0, 0.5, 1]) {
+        const y = padT + f * iH;
+        const lv = svgEl("text", { x: padL - 6, y: y + 4, fill: "#0b57d0", "font-family": "ui-monospace, monospace", "font-size": 10, "font-weight": 700, "text-anchor": "end" });
+        lv.textContent = `${(vMax - f * (vMax - vMin)).toFixed(2)}V`;
+        const lt = svgEl("text", { x: W - padR + 6, y: y + 4, fill: "#a85b00", "font-family": "ui-monospace, monospace", "font-size": 10, "font-weight": 700 });
+        lt.textContent = `${(tMax - f * (tMax - tMin)).toFixed(1)}°`;
+        svg.append(lv, lt);
+      }
+
+      if (vPts.length >= 2) {
+        const pts = history.map((h, i) => h.charger_v !== null ? `${xOf(i, history.length)},${yV(h.charger_v)}` : null).filter(Boolean).join(" ");
+        svg.append(svgEl("polyline", { points: pts, fill: "none", stroke: "#0b57d0", "stroke-width": 2.4, "stroke-linejoin": "miter" }));
+      }
+      if (tPts.length >= 2) {
+        const pts = history.map((h, i) => {
+          const val = h.phone_temp_c ?? h.battery_temp_c;
+          return val !== null ? `${xOf(i, history.length)},${yT(val)}` : null;
+        }).filter(Boolean).join(" ");
+        svg.append(svgEl("polyline", { points: pts, fill: "none", stroke: "#a85b00", "stroke-width": 2.2, "stroke-dasharray": "6 3", "stroke-linejoin": "miter" }));
+      }
+
+      const t1 = svgEl("text", { x: padL, y: H - 7, fill: "#4a4c45", "font-family": "ui-monospace, monospace", "font-size": 10, "font-weight": 700 });
+      t1.textContent = history[0]?.short_ts || "";
+      const t2 = svgEl("text", { x: W - padR, y: H - 7, fill: "#4a4c45", "font-family": "ui-monospace, monospace", "font-size": 10, "font-weight": 700, "text-anchor": "end" });
+      t2.textContent = history[history.length - 1]?.short_ts || "";
+      svg.append(t1, t2);
+
+      const vL = vPts[vPts.length - 1], tL = tPts[tPts.length - 1];
+      els.vtStats.textContent = `${vL !== undefined ? vL.toFixed(3) + "V" : "—"} · ${tL !== undefined ? tL.toFixed(1) + "°C" : "—"}`;
+    }
+
+    function renderSnapshots(snapshots) {
+      els.snapBody.textContent = "";
+      if (!snapshots.length) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 10;
+        td.className = "empty";
+        td.textContent = "NO TEST STAMPS YET — SAVE ONE ON EACH PORT TO COMPARE.";
+        tr.append(td);
+        els.snapBody.append(tr);
+        return;
+      }
+      for (const s of snapshots) {
+        const ma = normMa(s.battery_current_ma, s.neg_means_charging ?? s.is_oplus);
+        const tr = document.createElement("tr");
+        const isFastSnap = s.fast_charger || (ma !== null && ma >= 1500);
+        const verdict = ma === null ? "N/A" : (isFastSnap ? "FAST" : (ma < -10 ? "DRAIN" : "SLOW"));
+        const capCol = s.max_power_w && s.max_power_w > 0
+          ? `${s.max_charging_voltage_v}V/${s.max_charging_current_ma}mA (${s.max_power_w}W)`
+          : "—";
+        const cols = [
+          s.label,
+          s.ts,
+          s.transport_id ? `T#${s.transport_id}` : "—",
+          capCol,
+          s.charger_v && s.charger_v > 0 ? `${s.charger_v.toFixed(s.charger_v_is_spec ? 2 : 3)}V${s.charger_v_is_spec ? "*" : ""}` : "—",
+          ma !== null ? `${ma > 0 ? "+" : ""}${ma} mA` : "—",
+          s.level !== null ? `${s.level}%` : "—",
+          s.phone_temp_c !== null ? `${s.phone_temp_c}°C` : (s.battery_temp_c !== null ? `${s.battery_temp_c}°C` : "—"),
+          verdict,
+        ];
+        cols.forEach((v, i) => {
+          const td = document.createElement("td");
+          td.textContent = v;
+          if (i === 0) td.style.fontWeight = "800";
+          if (i === 5 && ma !== null) td.className = ma >= 0 ? "c-ok" : "c-bad";
+          if (i === 8) td.className = verdict === "FAST" ? "c-ok" : (verdict === "DRAIN" ? "c-bad" : "c-amber");
+          tr.append(td);
+        });
+        const act = document.createElement("td");
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "del-x";
+        del.textContent = "×";
+        del.title = "Delete snapshot";
+        del.addEventListener("click", async () => {
+          await apiFetch(`/api/snapshots/${encodeURIComponent(s.id)}`, { method: "DELETE" });
+          poll();
+        });
+        act.append(del);
+        tr.append(act);
+        els.snapBody.append(tr);
+      }
+    }
+
+    function renderEvents(events) {
+      els.eventsList.textContent = "";
+      els.eventCount.textContent = `${events.length} LOG${events.length === 1 ? "" : "S"}`;
+      if (!events.length) {
+        const d = document.createElement("div");
+        d.className = "empty";
+        d.textContent = "TAPE EMPTY — WAITING FOR EVENTS.";
+        els.eventsList.append(d);
+        return;
+      }
+      for (const ev of events) {
+        const row = document.createElement("div");
+        row.className = `tape-row ${ev.level || ""}`;
+        const ts = document.createElement("div");
+        ts.className = "tape-ts";
+        ts.textContent = ev.ts;
+        const body = document.createElement("div");
+        const t = document.createElement("div");
+        t.className = "tape-title";
+        t.textContent = ev.title;
+        body.append(t);
+        if (ev.detail) {
+          const det = document.createElement("div");
+          det.className = "tape-detail";
+          det.textContent = ev.detail;
+          body.append(det);
+        }
+        row.append(ts, body);
+        els.eventsList.append(row);
+      }
+    }
+
+    function render(data) {
+      lastPayload = data;
+      const { latest, history, events, snapshots } = data;
+      els.lastUpdateText.textContent = `LAST POLL: ${latest.ts || "--"}`;
+      els.lcdClock.textContent = latest.short_ts || "--:--:--";
+      els.saveSnapBtn.disabled = !latest.connected;
+      els.annHold.className = paused ? "ann on-warn" : "ann";
+
+      renderSnapshots(snapshots || []);
+      renderEvents(events || []);
+
+      if (!latest.connected || !latest.battery) {
+        els.connLed.className = latest.state === "unauthorized" ? "led warn" : "led err";
+        els.deviceText.textContent = latest.device?.model
+          ? `${latest.device.model} · ${latest.state.toUpperCase()}`
+          : `OFFLINE · ${latest.state.toUpperCase()}`;
+        els.annUsb.className = "ann";
+        els.annWifi.className = "ann";
+        els.annAc.className = "ann";
+        els.annFast.className = "ann";
+        els.annChg.className = "ann";
+        els.annDrn.className = "ann";
+        els.annSession.textContent = "T#— · 0s";
+        setHero("--.--", "W");
+        els.heroWatts.textContent = "--- mA";
+        els.heroRaw.textContent = "Live watts into battery";
+        els.lcdVbus.textContent = "-.---V";
+        els.lcdCap.textContent = "-.--W";
+        els.lcdPct.textContent = "--%";
+        els.lcdTemp.textContent = "--.-°";
+        updateLcdBar(null, 2.5, "W");
+
+        els.busSource.textContent = "IDLE";
+        els.schPortId.textContent = "T#—";
+        els.schCap.textContent = "CAP: — W";
+        els.schSpec.textContent = "—V / —mA";
+        els.schFlow.setAttribute("class", "flow-line idle");
+        els.schFlow.setAttribute("stroke", "#9c988a");
+        els.schVbus.textContent = "— V";
+        els.schMode.textContent = "NO LINK";
+        els.schCurrent.textContent = "— mA · — W";
+        els.schBattFill.setAttribute("width", "0");
+        els.schBattPct.textContent = "—%";
+        els.schCellV.textContent = "— V";
+        els.schDelta.textContent = "Δ — mAh";
+        els.schBroadcast.textContent = "—";
+
+        els.verdictStrip.className = "verdict-strip";
+        els.verdictHead.textContent = latest.state === "unauthorized" ? "Authorize USB Debugging" : "No phone detected";
+        els.verdictNote.textContent = latest.error || "Plug in an Android phone with USB Debugging enabled.";
+        els.verdictStamp.className = "stamp";
+        els.verdictStamp.textContent = latest.state.toUpperCase();
+
+        renderCurrentChart(history || [], true);
+        renderVTChart(history || []);
+        return;
+      }
+
+      const dev = latest.device || {};
+      const b = latest.battery;
+      const negDefault = b.neg_means_charging ?? b.is_oplus;
+      const ma = normMa(b.battery_current_ma, negDefault);
+      const netW = ma !== null && b.voltage_v !== null ? (ma / 1000) * b.voltage_v : null;
+      const draining = ma !== null && ma < -10;
+
+      const isWifiLink = dev.connection === "wifi";
+      els.connLed.className = "led live";
+      const linkText = isWifiLink ? `WI-FI · ${b.plug_label}` : b.plug_label;
+      els.deviceText.textContent = `${dev.model || "DEVICE"} (${dev.serial}) · ${linkText} · T#${dev.transport_id || "?"}`;
+      els.annUsb.className = !isWifiLink ? "ann on" : "ann";
+      els.annWifi.className = isWifiLink ? "ann on" : "ann";
+      els.annAc.className = b.ac_powered ? "ann on" : "ann";
+      els.annFast.className = b.fast_charger ? "ann on" : "ann";
+      els.annChg.className = ma !== null && ma >= 0 ? "ann on" : "ann";
+      els.annDrn.className = draining ? "ann on-warn" : "ann";
+      els.annSession.textContent = `T#${dev.transport_id || "?"} · ${fmtDur(latest.session_elapsed_sec)}`;
+
+      setHero(netW !== null ? `${netW >= 0 ? "+" : ""}${netW.toFixed(2)}` : "N/A", netW !== null ? "W" : "");
+      els.heroWatts.textContent = ma !== null ? `${ma > 0 ? "+" : ""}${ma} mA` : "No live sensor";
+      els.heroRaw.textContent = ma === null
+        ? "This phone hides live W / mA without root (V, %, °C, Cycles work)"
+        : (draining ? "Losing power right now" : "Live watts into battery (actual input slightly higher)");
+      els.lcdVbusLabel.textContent = b.charger_v_is_spec ? "MAX VOLT*" : "CHARGER V";
+      els.lcdVbus.textContent = b.charger_v !== null
+        ? `${b.charger_v.toFixed(b.charger_v_is_spec ? 2 : 3)}V${b.charger_v_is_spec ? "*" : ""}`
+        : "-.---V";
+      els.lcdCap.textContent = b.max_power_w && b.max_power_w > 0 ? `${b.max_power_w.toFixed(2)}W` : "—";
+      els.lcdPct.textContent = b.level !== null ? `${b.level}%` : "--%";
+      els.lcdTemp.textContent = b.battery_temp_c !== null ? `${b.battery_temp_c.toFixed(1)}°` : "--.-°";
+      updateLcdBar(netW, b.max_power_w, "W");
+
+      // Schematic updates
+      els.busSource.textContent = b.plug_label;
+      els.schPortId.textContent = `T#${dev.transport_id || "?"}`;
+      els.schCap.textContent = `CAP: ${b.max_power_w && b.max_power_w > 0 ? b.max_power_w.toFixed(2) + " W" : "—"}`;
+      els.schSpec.textContent = b.max_charging_current_ma && b.max_charging_current_ma > 0
+        ? `${b.max_charging_voltage_v ?? "—"}V / ${b.max_charging_current_ma}mA`
+        : "Not shared";
+      els.schVbus.textContent = b.charger_v !== null
+        ? `${b.charger_v.toFixed(b.charger_v_is_spec ? 2 : 3)} V${b.charger_v_is_spec ? "*" : ""}`
+        : "— V";
+      const isFastDetected = b.fast_charger || (ma !== null && ma >= 1500) || (b.ac_powered && (b.max_power_w ?? 0) >= 18);
+      els.schMode.textContent = ma === null
+        ? (b.plug_label === "None" ? "ON BATTERY" : "LINK ACTIVE")
+        : (isFastDetected ? "FAST ACTIVE" : (draining ? "DRAINING" : `${b.plug_label} SLOW`));
+      els.schCurrent.textContent = ma !== null
+        ? `${ma > 0 ? "+" : ""}${ma} mA · ${netW !== null ? Math.abs(netW).toFixed(2) : "—"} W`
+        : "W / mA not shared";
+      els.schFlow.setAttribute("class", ma === null ? "flow-line idle" : (draining ? "flow-line drain" : "flow-line"));
+      els.schFlow.setAttribute("stroke", ma === null ? "#76786e" : (draining ? "#e8481c" : "#146c43"));
+
+      const pct = Math.max(0, Math.min(100, b.level ?? 0));
+      els.schPhoneName.textContent = (dev.model || "PHONE").slice(0, 12).toUpperCase();
+      els.schBattFill.setAttribute("width", String((pct / 100) * 56));
+      els.schBattFill.setAttribute("fill", pct <= 20 ? "#e8481c" : (draining ? "#e89b1c" : "#34a853"));
+      els.schBattPct.textContent = `${b.level ?? "—"}%`;
+      els.schCellV.textContent = b.voltage_v !== null ? `${b.voltage_v.toFixed(3)} V` : "— V";
+      const d = latest.session_mah_delta;
+      els.schDelta.textContent = b.counter_unreliable
+        ? "Δ scaled (N/A)"
+        : (d !== null && d !== undefined ? `Δ ${d > 0 ? "+" : ""}${d} mAh` : "Δ — mAh");
+      els.schBroadcast.textContent = b.max_current_broadcast_ts || "—";
+
+      // Verdict strip
+      if (ma === null) {
+        els.verdictStrip.className = "verdict-strip";
+        els.verdictHead.textContent = `Connected (${b.plug_label}) — live W / mA not shared`;
+        els.verdictNote.textContent = `This phone hides live current over non-root ADB. Battery %, V, °C, and exact Charge Cycles work normally.`;
+        els.verdictStamp.className = "stamp slow";
+        els.verdictStamp.textContent = "LIMITED";
+      } else if (draining) {
+        els.verdictStrip.className = "verdict-strip drain";
+        els.verdictHead.textContent = `Net battery drain (${ma} mA / ${Math.abs(netW || 0).toFixed(2)} W loss)`;
+        els.verdictNote.textContent = `Port only allows ${b.max_power_w ?? "?"} W — lower than current phone load.`;
+        els.verdictStamp.className = "stamp bad";
+        els.verdictStamp.textContent = "DRAINING";
+      } else if (isFastDetected) {
+        els.verdictStrip.className = "verdict-strip charge";
+        els.verdictHead.textContent = `Fast charging (+${ma ?? 0} mA / ${Math.abs(netW || 0).toFixed(2)} W)`;
+        els.verdictNote.textContent = b.max_power_w
+          ? `Wall charger allows up to ${b.max_power_w.toFixed(2)} W.`
+          : `Active fast charging.`;
+        els.verdictStamp.className = "stamp ok";
+        els.verdictStamp.textContent = "FAST CHG";
+      } else {
+        els.verdictStrip.className = "verdict-strip charge";
+        els.verdictHead.textContent = `${b.plug_label === "USB" ? "Slow USB trickle" : "Standard charge"} (+${ma ?? 0} mA)`;
+        els.verdictNote.textContent = `Limit capped at ${b.max_power_w ?? "?"} W (${b.max_charging_voltage_v ?? "?"} V × ${b.max_charging_current_ma ?? "?"} mA). Swap port to compare.`;
+        els.verdictStamp.className = "stamp slow";
+        els.verdictStamp.textContent = b.plug_label === "USB" ? "SLOW USB" : "STANDARD";
+      }
+
+      // Spec Strip
+      if (b.counter_unreliable) {
+        els.specMah.textContent = "N/A";
+        els.specDelta.textContent = `Phone sends scaled counter (${b.charge_counter_mah})`;
+      } else {
+        els.specMah.textContent = `${b.charge_counter_mah ?? "—"} mAh`;
+        els.specDelta.textContent = `Change this session: ${d !== null && d !== undefined ? (d > 0 ? "+" : "") + d + " mAh" : "—"}`;
+      }
+      els.specVolts.textContent = `${b.voltage_v !== null ? b.voltage_v.toFixed(3) + "V" : "—"} / ${
+        b.charger_v !== null ? b.charger_v.toFixed(b.charger_v_is_spec ? 2 : 3) + "V" + (b.charger_v_is_spec ? "*" : "") : "—"
+      }`;
+      els.specHealth.textContent = b.charger_v_is_spec
+        ? `Health: ${b.health_label} · *Max limit (live V not shared)`
+        : `Health: ${b.health_label} · ${b.status_label}`;
+      els.specTemp.textContent = `${b.battery_temp_c !== null ? b.battery_temp_c.toFixed(1) + "°" : "—"} / ${b.phone_temp_c !== null ? b.phone_temp_c.toFixed(1) + "°" : "—"}`;
+      const hasMaxW = b.max_power_w && b.max_power_w > 0;
+      const pctOfMaxW = netW !== null && hasMaxW ? Math.round((Math.abs(netW) / b.max_power_w) * 100) : null;
+      els.specCap.textContent = `${netW !== null ? Math.abs(netW).toFixed(2) + "W" : "—"} / ${hasMaxW ? b.max_power_w.toFixed(2) + "W" : "—"}`;
+      els.specTech.textContent = `${pctOfMaxW !== null ? `Using ${pctOfMaxW}% of max` : "Max charger rating"} · Fast: ${isFastDetected ? "ON" : "OFF"}`;
+
+      renderCurrentChart(history || [], negDefault);
+      renderVTChart(history || []);
+    }
+
+    async function poll() {
+      try {
+        const res = await apiFetch("/api/state", { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        render(await res.json());
+      } catch (err) {
+        els.connLed.className = "led err";
+        els.deviceText.textContent = `BRIDGE ERROR · ${err.message}`;
+      }
+    }
+
+    function restartTimer() {
+      if (timerId) clearInterval(timerId);
+      if (!paused) timerId = setInterval(poll, pollMs);
+    }
+
+    els.modeWBtn.addEventListener("click", () => {
+      chartMode = "w";
+      els.modeWBtn.classList.add("active");
+      els.modeMaBtn.classList.remove("active");
+      els.stripATitle.textContent = "Live Power Graph (W)";
+      if (lastPayload) render(lastPayload);
+    });
+    els.modeMaBtn.addEventListener("click", () => {
+      chartMode = "ma";
+      els.modeMaBtn.classList.add("active");
+      els.modeWBtn.classList.remove("active");
+      els.stripATitle.textContent = "Charging Speed Graph (mA)";
+      if (lastPayload) render(lastPayload);
+    });
+
+    document.querySelectorAll(".seg-btn[data-ms]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".seg-btn[data-ms]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        pollMs = Number(btn.dataset.ms);
+        restartTimer();
+      });
+    });
+
+    els.pauseBtn.addEventListener("click", () => {
+      paused = !paused;
+      els.pauseBtn.textContent = paused ? "RESUME" : "PAUSE";
+      els.pauseBtn.classList.toggle("active-hold", paused);
+      els.annHold.className = paused ? "ann on-warn" : "ann";
+      restartTimer();
+    });
+
+    els.polaritySelect.addEventListener("change", () => {
+      if (lastPayload) render(lastPayload);
+    });
+
+    els.snapForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await apiFetch("/api/snapshot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ label: els.snapLabel.value.trim() }),
+      });
+      if (res.ok) {
+        els.snapLabel.value = "";
+        poll();
+      }
+    });
+
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        els.snapLabel.value = btn.dataset.preset;
+        els.snapLabel.focus();
+      });
+    });
+
+    els.clearSnapsBtn.addEventListener("click", async () => {
+      await apiFetch("/api/snapshots/clear", { method: "POST" });
+      poll();
+    });
+
+    function makeHCard(k, v, sub, isLcd = false) {
+      const box = document.createElement("div");
+      box.className = `h-card${isLcd ? " lcd" : ""}`;
+      const ke = document.createElement("div");
+      ke.className = "h-k";
+      ke.textContent = k;
+      const ve = document.createElement("div");
+      ve.className = "h-v num";
+      ve.textContent = v;
+      const se = document.createElement("div");
+      se.className = "h-sub num";
+      se.textContent = sub;
+      box.append(ke, ve, se);
+      return box;
+    }
+
+    async function loadHealth(force = false) {
+      els.healthBody.textContent = "";
+      const wait = document.createElement("div");
+      wait.className = "empty";
+      wait.textContent = "Checking your phone's battery health…";
+      els.healthBody.append(wait);
+      try {
+        const res = await apiFetch(`/api/health${force ? "?refresh=1" : ""}`, { cache: "no-store" });
+        const h = await res.json();
+        els.healthBody.textContent = "";
+        if (!h.ok) {
+          const err = document.createElement("div");
+          err.className = "h-note";
+          err.textContent = h.error || "Unable to read battery health.";
+          els.healthBody.append(err);
+          return;
+        }
+
+        const savedOosRaw = localStorage.getItem("pow01_official_soh");
+        const savedOosNum = savedOosRaw !== null && savedOosRaw !== "" ? Number(savedOosRaw) : null;
+        const savedOosValid = savedOosNum !== null && Number.isFinite(savedOosNum) && savedOosNum >= 1 && savedOosNum <= 100;
+
+        // Replacement assessment banner
+        let assessPct = null;
+        let assessSource = "none";
+        if (h.exact_soh_pct !== null) {
+          assessPct = h.exact_soh_pct;
+          assessSource = "kernel";
+        } else if (savedOosValid) {
+          assessPct = savedOosNum;
+          assessSource = "official";
+        } else if (h.peak_100_ratio_pct !== null) {
+          assessPct = h.peak_100_ratio_pct;
+          assessSource = "estimate";
+        }
+
+        const hwFaultCodes = [3, 4, 5, 6]; // Overheat, Dead, Over voltage, Unspecified failure
+        const hasHwFault = hwFaultCodes.includes(h.android_health_code);
+        const isConfirmed = assessSource === "kernel" || assessSource === "official";
+
+        let vClass = "";
+        let vTitle = "Need more data";
+        let vStamp = "UNKNOWN";
+        let vStampCls = "stamp";
+        let vSub = "Enter your official Battery Health % from Settings → Battery → Battery Health below for a definitive answer.";
+
+        if (hasHwFault) {
+          vClass = "replace";
+          vTitle = "YES — Replace battery now";
+          vStamp = "FAULT / REPLACE";
+          vStampCls = "stamp bad";
+          vSub = `Android reports hardware battery status: ${h.android_health_label} (code ${h.android_health_code}). Stop fast charging and have it inspected.`;
+        } else if (assessPct !== null) {
+          if (assessPct >= 85) {
+            vClass = "ok";
+            vTitle = `NO — Replacement not needed (${assessPct}%)`;
+            vStamp = isConfirmed ? "HEALTHY" : "EST: HEALTHY";
+            vStampCls = "stamp ok";
+            vSub = isConfirmed
+              ? `Confirmed health is safely above the 80% mark.`
+              : `Rough estimate looks healthy. Enter the exact % from your phone's Settings below to be sure.`;
+          } else if (assessPct >= 80) {
+            vClass = "warn";
+            vTitle = `NOT YET — Keep watching (${assessPct}%)`;
+            vStamp = "MONITOR";
+            vStampCls = "stamp slow";
+            vSub = `Battery is getting close to 80%. Only replace it if it drains too fast or shuts off unexpectedly.`;
+          } else if (isConfirmed) {
+            vClass = "replace";
+            vTitle = `YES — Replace battery soon (${assessPct}%)`;
+            vStamp = "REPLACE SOON";
+            vStampCls = "stamp bad";
+            vSub = `Health is below 80%. A new battery will give you much better battery life.`;
+          } else {
+            vClass = "warn";
+            vTitle = `Check your phone before replacing (~${assessPct}% est.)`;
+            vStamp = "CHECK PHONE";
+            vStampCls = "stamp slow";
+            vSub = `This rough estimate is below 80%, which can happen on some phones with two-part batteries. Check Settings → Battery → Battery Health on your phone and enter the exact % below.`;
+          }
+        }
+
+        const verdictBox = document.createElement("div");
+        verdictBox.className = `h-verdict ${vClass}`.trim();
+        const vTop = document.createElement("div");
+        vTop.className = "h-verdict-top";
+        const vLeft = document.createElement("div");
+        const vK = document.createElement("div");
+        vK.className = "h-verdict-k";
+        vK.textContent = `Need a New Battery? • Based on: ${
+          assessSource === "kernel" ? "Direct from Phone" :
+          assessSource === "official" ? "Phone Settings %" :
+          assessSource === "estimate" ? "Rough Estimate (Battery History)" : "Not Available"
+        }`;
+        const vT = document.createElement("div");
+        vT.className = "h-verdict-title";
+        vT.textContent = vTitle;
+        const vS = document.createElement("div");
+        vS.className = "h-verdict-sub";
+        vS.textContent = vSub;
+        vLeft.append(vK, vT, vS);
+        const vSt = document.createElement("div");
+        vSt.className = vStampCls;
+        vSt.textContent = vStamp;
+        vTop.append(vLeft, vSt);
+        verdictBox.append(vTop);
+
+        if (assessPct !== null) {
+          // Always clamp health percentage display to 0%–100%
+          const displayPct = Math.max(0, Math.min(100, assessPct));
+          // Zoomed 60%–100% health scale so the 80%–85% monitor band is clearly readable
+          const scaleMin = 60;
+          const scaleMax = 100;
+          const rawPos = ((displayPct - scaleMin) / (scaleMax - scaleMin)) * 100;
+          const posPct = Math.max(0, Math.min(100, rawPos));
+          // Keep pin cleanly inside the track border (2% inset at extreme 0% / 100%)
+          const pinLeft = posPct >= 99.5 ? "calc(100% - 4px)" : (posPct <= 0.5 ? "4px" : `${posPct}%`);
+
+          const ruler = document.createElement("div");
+          ruler.className = "h-ruler";
+
+          const tag = document.createElement("div");
+          tag.className = "h-ruler-tag";
+          if (posPct >= 90) {
+            tag.classList.add("align-right");
+            tag.style.left = "100%";
+          } else if (posPct <= 10) {
+            tag.classList.add("align-left");
+            tag.style.left = "0%";
+          } else {
+            tag.style.left = `${posPct}%`;
+          }
+          tag.textContent = `${isConfirmed ? "" : "~"}${displayPct}%`;
+
+          const track = document.createElement("div");
+          track.className = "h-ruler-track";
+
+          const fill = document.createElement("div");
+          fill.className = "h-ruler-fill";
+          fill.style.width = `${posPct}%`;
+
+          const tick80 = document.createElement("div");
+          tick80.className = "h-ruler-tick";
+          tick80.style.left = "50%";
+          const tick85 = document.createElement("div");
+          tick85.className = "h-ruler-tick";
+          tick85.style.left = "62.5%";
+
+          const pin = document.createElement("div");
+          pin.className = "h-ruler-pin";
+          pin.style.left = pinLeft;
+          pin.title = `Battery health: ${displayPct}%`;
+
+          track.append(fill, tick80, tick85, pin);
+
+          const labels = document.createElement("div");
+          labels.className = "h-ruler-labels";
+          [
+            { text: "60%", left: "0%", tf: "none" },
+            { text: "REPLACE", left: "25%", tf: "translateX(-50%)" },
+            { text: "80%", left: "50%", tf: "translateX(-50%)" },
+            { text: "85%", left: "62.5%", tf: "translateX(-50%)" },
+            { text: "HEALTHY", left: "81%", tf: "translateX(-50%)" },
+            { text: "100%", left: "100%", tf: "translateX(-100%)" },
+          ].forEach((item) => {
+            const sp = document.createElement("span");
+            sp.textContent = item.text;
+            sp.style.left = item.left;
+            sp.style.transform = item.tf;
+            labels.append(sp);
+          });
+          ruler.append(tag, track, labels);
+          verdictBox.append(ruler);
+        }
+        els.healthBody.append(verdictBox);
+
+        const grid = document.createElement("div");
+        grid.className = "health-grid";
+
+        const savedOos = savedOosValid ? String(savedOosNum) : null;
+        const primaryVal = h.exact_soh_pct !== null
+          ? `${h.exact_soh_pct}%`
+          : (savedOos ? `${savedOos}%*` : (h.peak_100_ratio_pct !== null ? `~${h.peak_100_ratio_pct}%` : "N/A"));
+        const primarySub = h.exact_soh_pct !== null
+          ? (h.soh_source || "Read directly from your phone")
+          : (savedOos ? "Saved from Settings → Battery Health" : "Rough estimate (highest 100% reading vs new)");
+        grid.append(makeHCard("Battery State of Health", primaryVal, primarySub, true));
+
+        const cycVal = h.exact_cycle_count !== null ? `${h.exact_cycle_count}` : "LOCKED";
+        const cycSub = h.exact_cycle_count !== null
+          ? (h.cycle_source || "Total full charges")
+          : (h.sysfs_blocked ? "Locked by phone (needs root)" : "Not shared by phone");
+        grid.append(makeHCard("Charge Cycles", cycVal, cycSub));
+
+        grid.append(makeHCard(
+          "Original Battery Size",
+          h.design_mah ? `${h.design_mah} mAh` : "—",
+          `Phone reported max: ${h.last_learned_mah ?? "—"} mAh`
+        ));
+
+        grid.append(makeHCard(
+          "Highest Charge at 100%",
+          h.peak_100_mah ? `${h.peak_100_mah} mAh` : "Not seen yet",
+          h.peak_100_ts
+            ? `${h.peak_100_mah > h.design_mah ? "100% (above rated)" : h.peak_100_ratio_pct + "% of original"} • ${h.peak_100_ts}`
+            : "Charge to 100% while connected to record it"
+        ));
+
+        grid.append(makeHCard(
+          "Average Size Estimate",
+          h.high_pct_avg_mah ? `${h.high_pct_avg_mah} mAh` : "—",
+          h.high_pct_samples
+            ? `~${h.high_pct_ratio_pct}% of original (from ${h.high_pct_samples} readings ≥80%)`
+            : "Needs battery readings at 80% or higher"
+        ));
+
+        grid.append(makeHCard(
+          "Estimate Right Now",
+          h.live_implied_mah ? `${h.live_implied_mah} mAh` : "—",
+          `Now: ${h.live_counter_mah ?? "—"} mAh at ${h.live_level ?? "—"}% • ${h.android_health_label ?? "—"}`
+        ));
+
+        els.healthBody.append(grid);
+
+        // Optional manual calibration from official phone Settings > Battery > Battery Health
+        const cal = document.createElement("form");
+        cal.className = "h-cal-row";
+        const lbl = document.createElement("span");
+        lbl.textContent = "OFFICIAL STATE OF HEALTH %:";
+        lbl.style.fontWeight = "700";
+        const inp = document.createElement("input");
+        inp.type = "number";
+        inp.min = "1";
+        inp.max = "100";
+        inp.placeholder = "e.g. 96";
+        inp.value = savedOos || "";
+        const btn = document.createElement("button");
+        btn.type = "submit";
+        btn.className = "hw-btn";
+        btn.textContent = "SAVE";
+        const clr = document.createElement("button");
+        clr.type = "button";
+        clr.className = "del-x";
+        clr.style.padding = "5px 8px";
+        clr.textContent = "RESET";
+        cal.append(lbl, inp, btn, clr);
+        cal.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const val = inp.value.trim();
+          if (val) localStorage.setItem("pow01_official_soh", val);
+          loadHealth(false);
+        });
+        clr.addEventListener("click", () => {
+          localStorage.removeItem("pow01_official_soh");
+          loadHealth(false);
+        });
+        els.healthBody.append(cal);
+
+        // Probe status table
+        const tableWrap = document.createElement("div");
+        tableWrap.className = "matrix-scroll";
+        tableWrap.style.border = "1.5px solid var(--rule)";
+        const tbl = document.createElement("table");
+        const thead = document.createElement("thead");
+        const htr = document.createElement("tr");
+        ["Phone Reading", "Status / Value"].forEach((txt) => {
+          const th = document.createElement("th");
+          th.textContent = txt;
+          htr.append(th);
+        });
+        thead.append(htr);
+        const tbody = document.createElement("tbody");
+        const fullSizeVal = h.sysfs?.charge_full
+          ? `${h.sysfs.charge_full} (Direct)`
+          : (h.last_learned_mah
+            ? `${h.last_learned_mah} mAh (Read from Android battery stats)`
+            : (h.peak_100_mah ? `${h.peak_100_mah} mAh (Peak at 100%)` : "Locked by phone"));
+        const origSizeVal = h.sysfs?.charge_full_design
+          ? `${h.sysfs.charge_full_design} (Direct)`
+          : (h.design_mah
+            ? `${h.design_mah} mAh (Read from Android battery stats)`
+            : "Locked by phone");
+        const sysRows = [
+          ["Basic Battery Status", `${h.android_health_label || "Unknown"} • ${h.technology || "—"}`],
+          ["Current Full Battery Size", fullSizeVal],
+          ["Original Battery Size", origSizeVal],
+          ["Total Charge Cycles", h.exact_cycle_count !== null ? `${h.exact_cycle_count} (${h.cycle_source || "Direct"})` : (h.sysfs?.cycle_count || "Locked by phone")],
+          ["Phone Brand Health %", h.exact_soh_pct !== null ? `${h.exact_soh_pct}% (${h.soh_source || "Direct"})` : (h.sysfs?.battery_soh || "Locked by phone")],
+        ];
+        sysRows.forEach(([k, v]) => {
+          const tr = document.createElement("tr");
+          const td1 = document.createElement("td");
+          td1.textContent = k;
+          td1.style.fontWeight = "700";
+          const td2 = document.createElement("td");
+          td2.textContent = v;
+          td2.className = v.startsWith("Locked") ? "c-amber" : "";
+          tr.append(td1, td2);
+          tbody.append(tr);
+        });
+        tbl.append(thead, tbody);
+        tableWrap.append(tbl);
+        els.healthBody.append(tableWrap);
+
+        const note = document.createElement("div");
+        note.className = "h-note";
+        note.textContent = h.note;
+        els.healthBody.append(note);
+      } catch (err) {
+        els.healthBody.textContent = "";
+        const errBox = document.createElement("div");
+        errBox.className = "h-note";
+        errBox.textContent = `Error: ${err.message}`;
+        els.healthBody.append(errBox);
+      }
+    }
+
+    let wirelessStatusMsg = null;
+    let qrPollTimer = null;
+    let qrSvgMarkup = "";
+
+    function stopQrPolling() {
+      if (qrPollTimer) {
+        clearInterval(qrPollTimer);
+        qrPollTimer = null;
+      }
+    }
+
+    function applyQrStatusUI(statusEl, st) {
+      if (!statusEl) return;
+      if (st.status === "connected") {
+        statusEl.className = "wl-msg ok";
+        statusEl.textContent = st.message || "Connected wirelessly!";
+      } else if (st.status === "error" || st.status === "expired") {
+        statusEl.className = "wl-msg err";
+        statusEl.textContent = st.message || "QR expired.";
+      } else if (st.active) {
+        statusEl.className = "wl-msg";
+        statusEl.textContent = `${st.message} (${st.remaining_sec}s left)`;
+      } else {
+        statusEl.className = "wl-msg";
+        statusEl.textContent = "Click SHOW QR CODE to pair by scanning with your phone camera.";
+      }
+    }
+
+    async function loadWireless() {
+      els.wirelessBody.textContent = "";
+      try {
+        const res = await apiFetch("/api/wireless", { cache: "no-store" });
+        const d = await res.json();
+        const qrRes = await apiFetch("/api/wireless/qr/status", { cache: "no-store" });
+        const qrSt = await qrRes.json();
+
+        if (wirelessStatusMsg) {
+          const banner = document.createElement("div");
+          banner.className = `wl-msg ${wirelessStatusMsg.ok ? "ok" : "err"}`;
+          banner.textContent = wirelessStatusMsg.text;
+          els.wirelessBody.append(banner);
+        }
+
+        // Section 0: QR Code Pairing (Android 11+ Wireless Debugging)
+        const secQr = document.createElement("div");
+        secQr.className = "wl-section";
+        const tQr = document.createElement("div");
+        tQr.className = "wl-title";
+        tQr.textContent = "Option 1 · Scan QR Code (Fastest — No Cable Needed)";
+        const qrWrap = document.createElement("div");
+        qrWrap.className = "wl-qr-wrap";
+
+        const qrBox = document.createElement("div");
+        qrBox.className = "wl-qr-box";
+        const activeSvg = qrSvgMarkup || qrSt.svg || "";
+        if (qrSt.active && activeSvg) {
+          qrSvgMarkup = activeSvg;
+          // Server-generated pure SVG QR code (no untrusted user content)
+          const doc = new DOMParser().parseFromString(activeSvg, "image/svg+xml");
+          const svgNode = doc.documentElement;
+          if (svgNode && svgNode.nodeName.toLowerCase() === "svg") {
+            qrBox.append(svgNode);
+          }
+        } else {
+          const placeholder = document.createElement("div");
+          placeholder.style.cssText = "font-family:var(--mono);font-size:0.72rem;color:#76786e;text-align:center;padding:8px;";
+          placeholder.textContent = qrSt.status === "connected" ? "PAIRED & CONNECTED" : "QR CODE READY";
+          qrBox.append(placeholder);
+        }
+
+        const qrInfo = document.createElement("div");
+        qrInfo.className = "wl-qr-info";
+        const qrSteps = document.createElement("div");
+        qrSteps.className = "wl-sub";
+        qrSteps.textContent = "On your phone: Settings → Developer options → Wireless debugging → Pair device with QR code (phone & laptop must be on the same Wi-Fi).";
+        const qrStatusEl = document.createElement("div");
+        applyQrStatusUI(qrStatusEl, qrSt);
+
+        const qrBtns = document.createElement("div");
+        qrBtns.className = "wl-row";
+        const genBtn = document.createElement("button");
+        genBtn.type = "button";
+        genBtn.className = "hw-btn accent";
+        genBtn.textContent = qrSt.active ? "NEW QR CODE" : "SHOW QR CODE";
+        genBtn.addEventListener("click", async () => {
+          genBtn.disabled = true;
+          genBtn.textContent = "GENERATING…";
+          const r = await apiFetch("/api/wireless/qr/start", { method: "POST" });
+          const j = await r.json();
+          if (j.ok && j.svg) {
+            qrSvgMarkup = j.svg;
+            wirelessStatusMsg = null;
+          } else {
+            wirelessStatusMsg = { ok: false, text: j.error || "Could not start QR pairing." };
+          }
+          await loadWireless();
+        });
+        qrBtns.append(genBtn);
+
+        if (qrSt.active) {
+          const stopBtn = document.createElement("button");
+          stopBtn.type = "button";
+          stopBtn.className = "hw-btn";
+          stopBtn.textContent = "STOP";
+          stopBtn.addEventListener("click", async () => {
+            stopQrPolling();
+            qrSvgMarkup = "";
+            await apiFetch("/api/wireless/qr/stop", { method: "POST" });
+            await loadWireless();
+          });
+          qrBtns.append(stopBtn);
+        }
+
+        qrInfo.append(qrSteps, qrStatusEl, qrBtns);
+        qrWrap.append(qrBox, qrInfo);
+        secQr.append(tQr, qrWrap);
+        els.wirelessBody.append(secQr);
+
+        stopQrPolling();
+        if (qrSt.active && els.wirelessDialog.open) {
+          qrPollTimer = setInterval(async () => {
+            if (!els.wirelessDialog.open) {
+              stopQrPolling();
+              return;
+            }
+            try {
+              const pr = await apiFetch("/api/wireless/qr/status", { cache: "no-store" });
+              const ps = await pr.json();
+              applyQrStatusUI(qrStatusEl, ps);
+              if (!ps.active) {
+                stopQrPolling();
+                poll();
+                loadWireless();
+              }
+            } catch (_) {}
+          }, 1200);
+        }
+
+        // Section 2: One-click USB → Wi-Fi switch
+        const sec1 = document.createElement("div");
+        sec1.className = "wl-section";
+        const t1 = document.createElement("div");
+        t1.className = "wl-title";
+        t1.textContent = "Option 2 · Switch Connected USB Phone to Wi-Fi";
+        const s1 = document.createElement("div");
+        s1.className = "wl-sub";
+        s1.textContent = d.usb_device
+          ? `USB phone found: ${d.usb_device.model || d.usb_device.serial}${d.usb_ip ? ` • Wi-Fi IP: ${d.usb_ip}` : " • Turn on Wi-Fi on the same network as your laptop."}`
+          : "Plug your phone in with a USB cable once to turn on Wi-Fi monitoring — then you can unplug and test any wall charger!";
+        const btnRow = document.createElement("div");
+        btnRow.className = "wl-row";
+        const enableBtn = document.createElement("button");
+        enableBtn.type = "button";
+        enableBtn.className = "hw-btn accent";
+        enableBtn.textContent = "ENABLE WIRELESS (PORT 5555)";
+        enableBtn.disabled = !d.usb_device || !d.usb_ip;
+        enableBtn.addEventListener("click", async () => {
+          enableBtn.disabled = true;
+          enableBtn.textContent = "CONNECTING…";
+          const r = await apiFetch("/api/wireless/tcpip", { method: "POST" });
+          const j = await r.json();
+          wirelessStatusMsg = { ok: Boolean(j.ok), text: j.message || j.error || "Done." };
+          await loadWireless();
+          poll();
+        });
+        btnRow.append(enableBtn);
+        sec1.append(t1, s1, btnRow);
+        els.wirelessBody.append(sec1);
+
+        // Section 2: Pair with 6-digit code (no USB needed)
+        const sec2 = document.createElement("div");
+        sec2.className = "wl-section";
+        const t2 = document.createElement("div");
+        t2.className = "wl-title";
+        t2.textContent = "Option 3 · Pair with 6-Digit Code (Manual)";
+        const s2 = document.createElement("div");
+        s2.className = "wl-sub";
+        s2.textContent = "On your phone: Settings → Developer options → Wireless debugging → Pair device with pairing code.";
+
+        const pairForm = document.createElement("form");
+        pairForm.className = "wl-row";
+        const pairAddr = document.createElement("input");
+        pairAddr.type = "text";
+        pairAddr.placeholder = "IP:Port (e.g. 192.168.1.20:37123)";
+        pairAddr.setAttribute("aria-label", "Pairing IP and port");
+        const pairCode = document.createElement("input");
+        pairCode.type = "text";
+        pairCode.maxLength = 6;
+        pairCode.placeholder = "6-digit code";
+        pairCode.style.maxWidth = "130px";
+        pairCode.setAttribute("aria-label", "6-digit pairing code");
+        const pairBtn = document.createElement("button");
+        pairBtn.type = "submit";
+        pairBtn.className = "hw-btn";
+        pairBtn.textContent = "PAIR";
+        pairForm.append(pairAddr, pairCode, pairBtn);
+        pairForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          pairBtn.disabled = true;
+          pairBtn.textContent = "PAIRING…";
+          const r = await apiFetch("/api/wireless/pair", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ host_port: pairAddr.value.trim(), code: pairCode.value.trim() }),
+          });
+          const j = await r.json();
+          wirelessStatusMsg = { ok: Boolean(j.ok), text: j.message || j.error || "Done." };
+          await loadWireless();
+          poll();
+        });
+
+        const connForm = document.createElement("form");
+        connForm.className = "wl-row";
+        const connAddr = document.createElement("input");
+        connAddr.type = "text";
+        connAddr.placeholder = "Connect IP:Port (shown on Wireless debugging screen)";
+        connAddr.setAttribute("aria-label", "Connect IP and port");
+        const connBtn = document.createElement("button");
+        connBtn.type = "submit";
+        connBtn.className = "hw-btn";
+        connBtn.textContent = "CONNECT";
+        connForm.append(connAddr, connBtn);
+        connForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          connBtn.disabled = true;
+          connBtn.textContent = "CONNECTING…";
+          const r = await apiFetch("/api/wireless/connect", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ host_port: connAddr.value.trim() }),
+          });
+          const j = await r.json();
+          wirelessStatusMsg = { ok: Boolean(j.ok), text: j.message || j.error || "Done." };
+          await loadWireless();
+          poll();
+        });
+
+        sec2.append(t2, s2, pairForm, connForm);
+
+        if (d.mdns && d.mdns.length) {
+          const chips = document.createElement("div");
+          chips.className = "chip-row";
+          d.mdns.forEach((m) => {
+            const c = document.createElement("button");
+            c.type = "button";
+            c.className = "chip";
+            c.textContent = `Found (${m.type}): ${m.endpoint}`;
+            c.addEventListener("click", () => {
+              if (m.type === "pairing") pairAddr.value = m.endpoint;
+              else connAddr.value = m.endpoint;
+            });
+            chips.append(c);
+          });
+          sec2.append(chips);
+        }
+        els.wirelessBody.append(sec2);
+
+        // Section 3: Connected devices list
+        const sec3 = document.createElement("div");
+        sec3.className = "wl-section";
+        const t3 = document.createElement("div");
+        t3.className = "wl-title";
+        t3.textContent = "Connected Phones";
+        sec3.append(t3);
+
+        const wrap = document.createElement("div");
+        wrap.className = "matrix-scroll";
+        wrap.style.border = "1.5px solid var(--rule)";
+        const tbl = document.createElement("table");
+        const thead = document.createElement("thead");
+        const htr = document.createElement("tr");
+        ["Phone", "Link", "Address / Serial", "Status", ""].forEach((txt) => {
+          const th = document.createElement("th");
+          th.textContent = txt;
+          htr.append(th);
+        });
+        thead.append(htr);
+        const tbody = document.createElement("tbody");
+        if (!d.devices || !d.devices.length) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 5;
+          td.className = "empty";
+          td.textContent = "No phones connected yet.";
+          tr.append(td);
+          tbody.append(tr);
+        } else {
+          d.devices.forEach((dev) => {
+            const tr = document.createElement("tr");
+            const cols = [
+              dev.model || "Android Phone",
+              dev.connection === "wifi" ? "WI-FI" : "USB",
+              dev.serial,
+              dev.state,
+            ];
+            cols.forEach((val, idx) => {
+              const td = document.createElement("td");
+              td.textContent = val;
+              if (idx === 1) td.className = dev.connection === "wifi" ? "c-ok" : "c-blue";
+              tr.append(td);
+            });
+            const act = document.createElement("td");
+            if (dev.connection === "wifi") {
+              const db = document.createElement("button");
+              db.type = "button";
+              db.className = "del-x";
+              db.textContent = "DISCONNECT";
+              db.addEventListener("click", async () => {
+                const r = await apiFetch("/api/wireless/disconnect", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ serial: dev.serial }),
+                });
+                const j = await r.json();
+                wirelessStatusMsg = { ok: true, text: j.message || "Disconnected." };
+                await loadWireless();
+                poll();
+              });
+              act.append(db);
+            }
+            tr.append(act);
+            tbody.append(tr);
+          });
+        }
+        tbl.append(thead, tbody);
+        wrap.append(tbl);
+        sec3.append(wrap);
+        els.wirelessBody.append(sec3);
+      } catch (err) {
+        const e = document.createElement("div");
+        e.className = "wl-msg err";
+        e.textContent = `Error: ${err.message}`;
+        els.wirelessBody.append(e);
+      }
+    }
+
+    els.wirelessBtn.addEventListener("click", () => {
+      wirelessStatusMsg = null;
+      els.wirelessDialog.showModal();
+      loadWireless();
+    });
+    els.refreshWirelessBtn.addEventListener("click", () => loadWireless());
+    els.closeWirelessBtn.addEventListener("click", () => {
+      stopQrPolling();
+      els.wirelessDialog.close();
+    });
+    els.wirelessDialog.addEventListener("click", (e) => {
+      if (e.target === els.wirelessDialog) {
+        stopQrPolling();
+        els.wirelessDialog.close();
+      }
+    });
+
+    els.healthBtn.addEventListener("click", () => {
+      els.healthDialog.showModal();
+      loadHealth(false);
+    });
+    els.refreshHealthBtn.addEventListener("click", () => loadHealth(true));
+    els.closeHealthBtn.addEventListener("click", () => els.healthDialog.close());
+    els.healthDialog.addEventListener("click", (e) => {
+      if (e.target === els.healthDialog) els.healthDialog.close();
+    });
+
+    let rawMode = "readable";
+    let lastRawText = "";
+
+    function tempFeel(c) {
+      if (c === null || c === undefined) return "—";
+      if (c >= 42) return "Hot (charging may slow down)";
+      if (c >= 36) return "Warm (normal during fast charge)";
+      if (c >= 20) return "Cool & safe";
+      return "Cold";
+    }
+
+    function renderReadableLog(rawText) {
+      els.rawReadable.textContent = "";
+      const latest = lastPayload?.latest;
+      if (!latest || !latest.connected || !latest.battery) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "No phone connected right now. Connect over USB or Wi-Fi to see live details.";
+        els.rawReadable.append(empty);
+        return;
+      }
+
+      const dev = latest.device || {};
+      const b = latest.battery;
+      const negDefault = b.neg_means_charging ?? b.is_oplus;
+      const ma = normMa(b.battery_current_ma, negDefault);
+      const netW = ma !== null && b.voltage_v !== null ? (ma / 1000) * b.voltage_v : null;
+      const isFast = b.fast_charger || (ma !== null && ma >= 1500) || (b.ac_powered && (b.max_power_w ?? 0) >= 18);
+
+      const plugNice = {
+        AC: "Wall Charger (AC)",
+        USB: "USB Port (Laptop / Hub)",
+        Wireless: "Wireless Charger",
+        Dock: "Charging Dock",
+        None: "Not plugged in (on battery)",
+      }[b.plug_label] || b.plug_label;
+
+      const speedMeaning = ma === null
+        ? "Not reported by phone"
+        : (ma > 10 ? "Gaining power right now" : (ma < -10 ? "Draining right now (using more than charger gives)" : "Holding steady"));
+
+      const rows = [
+        ["Phone", `${dev.model || "Android Phone"} (${dev.serial || "—"})`, dev.connection === "wifi" ? "Connected wirelessly over Wi-Fi" : "Connected by USB cable"],
+        ["Power Source", plugNice, b.ac_powered ? "Strongest charger type" : (b.usb_powered ? "Laptop USB is usually slow" : "")],
+        ["Charging Status", b.status_label || "Unknown", b.plug_label === "None" ? "Running on battery" : (isFast ? "Fast charging is active" : "Normal / slow speed")],
+        ["Live Speed (Watts)", netW !== null ? `${netW >= 0 ? "+" : ""}${netW.toFixed(2)} W` : "—", netW !== null && netW < -0.05 ? "Power leaving the battery right now" : "Power going into the battery right now"],
+        ["Live Speed (Current)", ma !== null ? `${ma > 0 ? "+" : ""}${ma} mA` : "—", `${speedMeaning}${b.battery_current_ma !== null ? ` (phone raw: ${b.battery_current_ma} mA)` : ""}`],
+        ["Max Charger Can Give", b.max_power_w !== null ? `${b.max_power_w.toFixed(2)} W` : "—", b.max_charging_voltage_v !== null ? `${b.max_charging_voltage_v.toFixed(2)} V × ${b.max_charging_current_ma} mA` : ""],
+        ["Battery Level", b.level !== null ? `${b.level}%` : "—", b.counter_unreliable ? "Phone sends a scaled charge counter (not exact mAh)" : (b.charge_counter_mah !== null ? `${b.charge_counter_mah} mAh stored right now` : "")],
+        ["Battery Voltage", b.voltage_v !== null ? `${b.voltage_v.toFixed(3)} V` : "—", "Normal range: about 3.0 V (empty) to 4.5 V (full)"],
+        ["Charger Voltage", b.charger_v !== null ? `${b.charger_v.toFixed(b.charger_v_is_spec ? 2 : 3)} V${b.charger_v_is_spec ? "*" : ""}` : "—", b.charger_v_is_spec ? "Reported charger max (phone hides live voltage)" : "Live voltage measured at the USB port"],
+        ["Battery Temp", b.battery_temp_c !== null ? `${b.battery_temp_c.toFixed(1)} °C` : "—", tempFeel(b.battery_temp_c)],
+        ["Phone Body Temp", b.phone_temp_c !== null ? `${b.phone_temp_c.toFixed(1)} °C` : "Not shared", b.phone_temp_c !== null ? tempFeel(b.phone_temp_c) : "This phone only reports battery temperature"],
+        ["Battery Health", `${b.health_label || "Unknown"}`, b.technology ? `Battery type: ${b.technology}` : ""],
+        ["Last Updated", latest.ts || "—", `USB/Wi-Fi link ID: #${dev.transport_id || "?"}`],
+      ];
+
+      const wrap = document.createElement("div");
+      wrap.className = "matrix-scroll";
+      wrap.style.border = "1.5px solid var(--rule)";
+      const tbl = document.createElement("table");
+      const thead = document.createElement("thead");
+      const htr = document.createElement("tr");
+      ["Item", "Value", "What It Means"].forEach((t) => {
+        const th = document.createElement("th");
+        th.textContent = t;
+        htr.append(th);
+      });
+      thead.append(htr);
+      const tbody = document.createElement("tbody");
+      rows.forEach(([k, v, desc]) => {
+        const tr = document.createElement("tr");
+        const td1 = document.createElement("td");
+        td1.textContent = k;
+        td1.style.fontWeight = "800";
+        const td2 = document.createElement("td");
+        td2.textContent = v;
+        td2.className = "num";
+        td2.style.fontWeight = "700";
+        if (k === "Live Speed (Watts)" && netW !== null) td2.classList.add(netW >= 0 ? "c-ok" : "c-bad");
+        if (k === "Live Speed (Current)" && ma !== null) td2.classList.add(ma >= 0 ? "c-ok" : "c-bad");
+        const td3 = document.createElement("td");
+        td3.textContent = desc;
+        td3.style.whiteSpace = "normal";
+        td3.style.color = "var(--ink-2)";
+        tr.append(td1, td2, td3);
+        tbody.append(tr);
+      });
+      tbl.append(thead, tbody);
+      wrap.append(tbl);
+      els.rawReadable.append(wrap);
+
+      const hint = document.createElement("div");
+      hint.className = "h-note";
+      hint.textContent = "This is a plain-English summary of your phone's latest battery report. Click ORIGINAL above if you ever want the untouched text from Android.";
+      els.rawReadable.append(hint);
+    }
+
+    function applyRawMode() {
+      const isReadable = rawMode === "readable";
+      els.rawReadableBtn.classList.toggle("active", isReadable);
+      els.rawOriginalBtn.classList.toggle("active", !isReadable);
+      els.rawReadable.style.display = isReadable ? "grid" : "none";
+      els.rawPre.style.display = isReadable ? "none" : "block";
+    }
+
+    els.rawReadableBtn.addEventListener("click", () => {
+      rawMode = "readable";
+      applyRawMode();
+      renderReadableLog(lastRawText);
+    });
+    els.rawOriginalBtn.addEventListener("click", () => {
+      rawMode = "original";
+      applyRawMode();
+    });
+
+    els.copyRawBtn.addEventListener("click", async () => {
+      try {
+        const text = rawMode === "original"
+          ? (lastRawText || "")
+          : Array.from(els.rawReadable.querySelectorAll("tbody tr"))
+              .map((tr) => Array.from(tr.children).map((td) => td.textContent).join(" | "))
+              .join("\n");
+        await navigator.clipboard.writeText(text);
+        els.copyRawBtn.textContent = "COPIED";
+        setTimeout(() => (els.copyRawBtn.textContent = "COPY"), 1400);
+      } catch (_) {}
+    });
+
+    els.rawBtn.addEventListener("click", async () => {
+      rawMode = "readable";
+      applyRawMode();
+      renderReadableLog("");
+      els.rawPre.textContent = "Reading phone battery log…";
+      els.rawDialog.showModal();
+      try {
+        const res = await apiFetch("/api/raw", { cache: "no-store" });
+        const d = await res.json();
+        lastRawText = d.raw || "No raw output yet.";
+        els.rawPre.textContent = lastRawText;
+        renderReadableLog(lastRawText);
+      } catch (err) {
+        els.rawPre.textContent = `Error: ${err.message}`;
+      }
+    });
+
+    els.closeRawBtn.addEventListener("click", () => els.rawDialog.close());
+    els.rawDialog.addEventListener("click", (e) => {
+      if (e.target === els.rawDialog) els.rawDialog.close();
+    });
+
+    if (DEMO_MODE) {
+      enableDemoUI();
+      _seedDemoHistory(demoScenario);
+    }
+
+    document.querySelectorAll("[data-demo]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-demo]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        demoScenario = btn.dataset.demo;
+        _seedDemoHistory(demoScenario);
+        poll();
+      });
+    });
+
+    const getAppBtn = document.getElementById("getAppBtn");
+    const dlDialog = document.getElementById("dlDialog");
+    const closeDlBtn = document.getElementById("closeDlBtn");
+    const copyCmdBtn = document.getElementById("copyCmdBtn");
+    if (getAppBtn && dlDialog) {
+      getAppBtn.addEventListener("click", () => dlDialog.showModal());
+      closeDlBtn.addEventListener("click", () => dlDialog.close());
+      dlDialog.addEventListener("click", (e) => {
+        if (e.target === dlDialog) dlDialog.close();
+      });
+    }
+    if (copyCmdBtn) {
+      copyCmdBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText("python server.py");
+          copyCmdBtn.textContent = "COPIED";
+          setTimeout(() => (copyCmdBtn.textContent = "COPY"), 1400);
+        } catch (_) {}
+      });
+    }
+
+    poll();
+    restartTimer();
+  </script>
+</body>
+</html>
