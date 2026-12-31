@@ -1,5 +1,7 @@
 # PxlState
 
+![PxlState — Live Android watts, port tests, wireless QR pairing & battery health](./banner.png)
+
 A hardware-inspired live Android charging, USB power, and battery health dashboard — modeled after a physical bench multimeter with graph-paper strip recorders, a live power-flow diagram, port comparison tests, wireless ADB pairing (with QR code), and a plain-English battery health check.
 
 **Live Demo:** https://tejascommits.github.io/PxlState/
