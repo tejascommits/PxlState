@@ -642,6 +642,7 @@ class MonitorState:
         peak_100_ts: str | None = None
         peak_100_volt: int | None = None
         high_estimates: list[float] = []
+        all_estimates: list[float] = []
         recent_points: list[dict[str, Any]] = []
 
         line_re = re.compile(r"^\s*(\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})\.\d+\s+(\d{3})\s+(.*)$")
@@ -669,6 +670,8 @@ class MonitorState:
                 peak_100_volt = cur_volt
             if cur_level >= 80:
                 high_estimates.append(implied)
+            if cur_level >= 15:
+                all_estimates.append(implied)
             if len(recent_points) < 200:
                 recent_points.append({"ts": ts_tok, "level": cur_level, "charge_mah": c_mah, "implied_mah": round(implied)})
 
@@ -776,6 +779,7 @@ class MonitorState:
         if counter_scaled_warning:
             live_implied = None
             high_avg_mah = None
+            all_avg_mah = None
             peak_100_mah = None
             peak_100_ts = None
             peak_100_volt = None
@@ -786,6 +790,7 @@ class MonitorState:
                 else None
             )
             high_avg_mah = round(sum(high_estimates) / len(high_estimates)) if high_estimates else None
+            all_avg_mah = round(sum(all_estimates) / len(all_estimates)) if all_estimates else None
 
         def pct_of_design(val: int | None) -> float | None:
             if val is None or not design_mah:
@@ -814,6 +819,9 @@ class MonitorState:
             "high_pct_avg_mah": high_avg_mah,
             "high_pct_samples": len(high_estimates),
             "high_pct_ratio_pct": pct_of_design(high_avg_mah),
+            "all_avg_mah": all_avg_mah,
+            "all_samples": len(all_estimates),
+            "all_ratio_pct": pct_of_design(all_avg_mah),
             "exact_soh_pct": exact_soh_pct,
             "soh_source": soh_source,
             "exact_cycle_count": exact_cycle_count,

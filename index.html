@@ -2570,9 +2570,10 @@
         const savedOosNum = savedOosRaw !== null && savedOosRaw !== "" ? Number(savedOosRaw) : null;
         const savedOosValid = savedOosNum !== null && Number.isFinite(savedOosNum) && savedOosNum >= 1 && savedOosNum <= 100;
 
-        // Replacement assessment banner
+        // Replacement assessment banner — fall back cleanly when batterystats rotated below 100%
         let assessPct = null;
         let assessSource = "none";
+        let estDesc = "";
         if (h.exact_soh_pct !== null) {
           assessPct = h.exact_soh_pct;
           assessSource = "kernel";
@@ -2582,6 +2583,19 @@
         } else if (h.peak_100_ratio_pct !== null) {
           assessPct = h.peak_100_ratio_pct;
           assessSource = "estimate";
+          estDesc = "Rough estimate (highest 100% reading vs new)";
+        } else if (h.high_pct_ratio_pct !== null) {
+          assessPct = h.high_pct_ratio_pct;
+          assessSource = "estimate";
+          estDesc = `Rough estimate (avg of ${h.high_pct_samples} readings ≥80%)`;
+        } else if (h.all_ratio_pct !== null) {
+          assessPct = h.all_ratio_pct;
+          assessSource = "estimate";
+          estDesc = `Rough estimate (avg of ${h.all_samples} recent readings)`;
+        } else if (h.live_ratio_pct !== null) {
+          assessPct = h.live_ratio_pct;
+          assessSource = "estimate";
+          estDesc = `Rough estimate right now (${h.live_counter_mah} mAh at ${h.live_level}%)`;
         }
 
         const hwFaultCodes = [3, 4, 5, 6]; // Overheat, Dead, Over voltage, Unspecified failure
@@ -2728,12 +2742,13 @@
         grid.className = "health-grid";
 
         const savedOos = savedOosValid ? String(savedOosNum) : null;
+        const estFallbackPct = h.peak_100_ratio_pct ?? h.high_pct_ratio_pct ?? h.all_ratio_pct ?? h.live_ratio_pct ?? null;
         const primaryVal = h.exact_soh_pct !== null
           ? `${h.exact_soh_pct}%`
-          : (savedOos ? `${savedOos}%*` : (h.peak_100_ratio_pct !== null ? `~${h.peak_100_ratio_pct}%` : "N/A"));
+          : (savedOos ? `${savedOos}%*` : (estFallbackPct !== null ? `~${estFallbackPct}%` : "N/A"));
         const primarySub = h.exact_soh_pct !== null
           ? (h.soh_source || "Read directly from your phone")
-          : (savedOos ? "Saved from Settings → Battery Health" : "Rough estimate (highest 100% reading vs new)");
+          : (savedOos ? "Saved from Settings → Battery Health" : (estDesc || "Rough estimate not available"));
         grid.append(makeHCard("Battery State of Health", primaryVal, primarySub, true));
 
         const cycVal = h.exact_cycle_count !== null ? `${h.exact_cycle_count}` : "LOCKED";
@@ -2758,10 +2773,12 @@
 
         grid.append(makeHCard(
           "Average Size Estimate",
-          h.high_pct_avg_mah ? `${h.high_pct_avg_mah} mAh` : "—",
+          h.high_pct_avg_mah ? `${h.high_pct_avg_mah} mAh` : (h.all_avg_mah ? `${h.all_avg_mah} mAh` : "—"),
           h.high_pct_samples
             ? `~${h.high_pct_ratio_pct}% of original (from ${h.high_pct_samples} readings ≥80%)`
-            : "Needs battery readings at 80% or higher"
+            : (h.all_samples
+              ? `~${h.all_ratio_pct}% of original (from ${h.all_samples} recent readings)`
+              : "Needs battery history readings")
         ));
 
         grid.append(makeHCard(
