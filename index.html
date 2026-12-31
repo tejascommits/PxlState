@@ -1105,6 +1105,30 @@
       gap: 8px;
     }
 
+    .step-badge {
+      display: inline-block;
+      background: var(--ink);
+      color: var(--panel);
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 2px 6px;
+      margin-right: 6px;
+      letter-spacing: 0.05em;
+    }
+
+    .os-pane { display: none; gap: 8px; }
+    .os-pane.active { display: grid; }
+
+    .guide-list {
+      margin: 0;
+      padding-left: 18px;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--ink-2);
+      line-height: 1.55;
+    }
+
     .dl-cmd {
       background: #181916;
       color: #f4f2eb;
@@ -1200,6 +1224,7 @@
           <button type="button" class="seg-btn" data-demo="usb">USB 2.5W</button>
           <button type="button" class="seg-btn" data-demo="drain">Draining</button>
         </div>
+        <button type="button" class="hw-btn" id="openGuideBtn" style="padding:4px 9px;font-size:0.7rem">INSTALL GUIDE</button>
       </div>
     </div>
 
@@ -1472,29 +1497,100 @@
 
   <dialog id="dlDialog" aria-labelledby="dlDlgTitle">
     <div class="panel-bar">
-      <span id="dlDlgTitle">Run POW-01 Locally with Your Real Android Phone</span>
+      <span id="dlDlgTitle">How to Install &amp; Run POW-01 on Your Computer</span>
       <button id="closeDlBtn" type="button" class="del-x" style="padding:2px 8px">CLOSE</button>
     </div>
     <div class="dlg-body" style="display:grid;gap:12px">
-      <div class="dl-card">
-        <div class="wl-title">Why a local app?</div>
-        <div class="wl-sub">A website on the internet cannot read your phone's USB cable directly for security reasons. Run the tiny Python script on your own laptop (Windows, Mac, or Linux) — it stays 100% private on <strong>127.0.0.1</strong>.</div>
+      <div class="dl-card" style="background:var(--lcd-bg)">
+        <div class="wl-title">Why install locally?</div>
+        <div class="wl-sub" style="color:var(--lcd-ink)">An online website cannot read your phone's USB cable directly. Running this small script on your laptop keeps everything <strong>100% private on 127.0.0.1</strong> — nothing ever leaves your computer.</div>
       </div>
+
       <div class="dl-card">
-        <div class="wl-title">Step 1 · Download Both Files Into One Folder</div>
+        <div class="wl-title"><span class="step-badge">STEP 1</span>Download both files into one folder</div>
+        <div class="wl-sub">Create a new folder (for example <strong>pow-01</strong>) and save both files inside it:</div>
         <div class="wl-row">
           <a class="hw-btn accent dl-link" href="./server.py" download="server.py">DOWNLOAD server.py</a>
           <a class="hw-btn dl-link" href="./index.html" download="index.html">DOWNLOAD index.html</a>
           <a class="hw-btn dl-link" href="https://github.com/tejascommits/pow-01-usb-power-bench" target="_blank" rel="noopener noreferrer">VIEW ON GITHUB</a>
         </div>
       </div>
+
       <div class="dl-card">
-        <div class="wl-title">Step 2 · Run in Terminal (Requires Python 3 + adb)</div>
-        <div class="dl-cmd">
-          <code>python server.py</code>
-          <button type="button" class="del-x" id="copyCmdBtn" style="padding:2px 8px">COPY</button>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <div class="wl-title"><span class="step-badge">STEP 2</span>Install Python 3 &amp; Android tool (adb)</div>
+          <div class="seg-group" role="group" aria-label="Operating system" style="border-width:1px">
+            <button type="button" class="seg-btn active" data-os="win" style="padding:3px 9px;font-size:0.68rem">Windows</button>
+            <button type="button" class="seg-btn" data-os="mac" style="padding:3px 9px;font-size:0.68rem">Mac</button>
+            <button type="button" class="seg-btn" data-os="linux" style="padding:3px 9px;font-size:0.68rem">Linux</button>
+          </div>
         </div>
-        <div class="wl-sub">Optional for QR wireless pairing: <strong>pip install qrcode</strong>. Then turn on <strong>Developer options → USB debugging</strong> on your phone and open <strong>http://127.0.0.1:8765</strong>.</div>
+
+        <div class="os-pane active" data-os-pane="win">
+          <div class="wl-sub">1. Install <strong>Python 3</strong> from <strong>python.org</strong> (tick <strong>"Add Python to PATH"</strong> during setup).</div>
+          <div class="wl-sub">2. Open <strong>PowerShell</strong> and install <strong>adb</strong>:</div>
+          <div class="dl-cmd">
+            <code>winget install Google.PlatformTools</code>
+            <button type="button" class="del-x" data-copy="winget install Google.PlatformTools" style="padding:2px 8px">COPY</button>
+          </div>
+        </div>
+
+        <div class="os-pane" data-os-pane="mac">
+          <div class="wl-sub">Open <strong>Terminal</strong> and install Python + adb using Homebrew:</div>
+          <div class="dl-cmd">
+            <code>brew install python android-platform-tools</code>
+            <button type="button" class="del-x" data-copy="brew install python android-platform-tools" style="padding:2px 8px">COPY</button>
+          </div>
+        </div>
+
+        <div class="os-pane" data-os-pane="linux">
+          <div class="wl-sub">Open <strong>Terminal</strong> and install Python + adb:</div>
+          <div class="dl-cmd">
+            <code>sudo apt install python3 python3-pip adb</code>
+            <button type="button" class="del-x" data-copy="sudo apt install python3 python3-pip adb" style="padding:2px 8px">COPY</button>
+          </div>
+        </div>
+
+        <div class="wl-sub" style="margin-top:4px">Optional (only if you want <strong>QR code wireless pairing</strong>):</div>
+        <div class="dl-cmd">
+          <code>pip install qrcode</code>
+          <button type="button" class="del-x" data-copy="pip install qrcode" style="padding:2px 8px">COPY</button>
+        </div>
+      </div>
+
+      <div class="dl-card">
+        <div class="wl-title"><span class="step-badge">STEP 3</span>Turn on USB Debugging on your phone</div>
+        <ol class="guide-list">
+          <li>Open <strong>Settings → About phone</strong> and tap <strong>Build number</strong> 7 times.</li>
+          <li>Open <strong>Settings → Developer options</strong> and turn ON <strong>USB debugging</strong>.</li>
+          <li>Plug your phone into your computer with a <strong>data cable</strong> (not charge-only).</li>
+          <li>When your phone asks <strong>Allow USB debugging?</strong>, tap <strong>Allow</strong>.</li>
+        </ol>
+      </div>
+
+      <div class="dl-card">
+        <div class="wl-title"><span class="step-badge">STEP 4</span>Start the local app</div>
+        <div class="wl-sub">Open Terminal / PowerShell inside your <strong>pow-01</strong> folder and run:</div>
+        <div class="dl-cmd">
+          <code id="startCmdText">python server.py</code>
+          <button type="button" class="del-x" id="copyCmdBtn" data-copy="python server.py" style="padding:2px 8px">COPY</button>
+        </div>
+        <div class="wl-sub">Keep that window open while using the dashboard. (On Mac/Linux use <strong>python3 server.py</strong>.)</div>
+      </div>
+
+      <div class="dl-card">
+        <div class="wl-title"><span class="step-badge">STEP 5</span>Open your live dashboard</div>
+        <ol class="guide-list">
+          <li>Open <strong>http://127.0.0.1:8765</strong> in your browser.</li>
+          <li>To measure a <strong>wall charger</strong>, click <strong>WIRELESS</strong> → scan the <strong>QR code</strong> (same Wi-Fi), then unplug the USB cable!</li>
+        </ol>
+      </div>
+
+      <div class="h-note">
+        <strong>Quick help:</strong><br/>
+        • <strong>"adb not found"</strong> → Close and reopen Terminal / PowerShell after Step 2.<br/>
+        • <strong>"Phone not detected"</strong> → Try a different cable (charge-only cables won't work) and check USB debugging is ON.<br/>
+        • <strong>Missing live W / mA?</strong> → Some phones hide live current without root; battery %, V, °C, and cycles still work normally.
       </div>
     </div>
   </dialog>
@@ -3299,25 +3395,41 @@
     });
 
     const getAppBtn = document.getElementById("getAppBtn");
+    const openGuideBtn = document.getElementById("openGuideBtn");
     const dlDialog = document.getElementById("dlDialog");
     const closeDlBtn = document.getElementById("closeDlBtn");
+    const startCmdText = document.getElementById("startCmdText");
     const copyCmdBtn = document.getElementById("copyCmdBtn");
-    if (getAppBtn && dlDialog) {
-      getAppBtn.addEventListener("click", () => dlDialog.showModal());
+    if (dlDialog) {
+      if (getAppBtn) getAppBtn.addEventListener("click", () => dlDialog.showModal());
+      if (openGuideBtn) openGuideBtn.addEventListener("click", () => dlDialog.showModal());
       closeDlBtn.addEventListener("click", () => dlDialog.close());
       dlDialog.addEventListener("click", (e) => {
         if (e.target === dlDialog) dlDialog.close();
       });
     }
-    if (copyCmdBtn) {
-      copyCmdBtn.addEventListener("click", async () => {
+
+    document.querySelectorAll("[data-os]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const os = btn.dataset.os;
+        document.querySelectorAll("[data-os]").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll("[data-os-pane]").forEach((p) => p.classList.toggle("active", p.dataset.osPane === os));
+        const cmd = os === "win" ? "python server.py" : "python3 server.py";
+        if (startCmdText) startCmdText.textContent = cmd;
+        if (copyCmdBtn) copyCmdBtn.dataset.copy = cmd;
+      });
+    });
+
+    document.querySelectorAll("[data-copy]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
         try {
-          await navigator.clipboard.writeText("python server.py");
-          copyCmdBtn.textContent = "COPIED";
-          setTimeout(() => (copyCmdBtn.textContent = "COPY"), 1400);
+          await navigator.clipboard.writeText(btn.dataset.copy || "");
+          const old = btn.textContent;
+          btn.textContent = "COPIED";
+          setTimeout(() => (btn.textContent = old), 1400);
         } catch (_) {}
       });
-    }
+    });
 
     poll();
     restartTimer();
