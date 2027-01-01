@@ -178,6 +178,14 @@ def parse_dumpsys_battery(raw: str) -> dict[str, Any]:
         if max_curr_ua is not None and max_volt_uv is not None
         else None
     )
+    # Normalize battery voltage unit (some phones report whole Volts like `4` or uV instead of mV)
+    voltage_needs_precise = False
+    if voltage_mv is not None:
+        if voltage_mv > 100_000:
+            voltage_mv = round(voltage_mv / 1000)
+        elif 1 <= voltage_mv <= 20:
+            voltage_needs_precise = True
+            voltage_mv = voltage_mv * 1000
     charger_v = round(charger_mv / 1000, 3) if charger_mv is not None else None
     batt_v = round(voltage_mv / 1000, 3) if voltage_mv is not None else None
     batt_temp_c = round(temp_deci / 10, 1) if temp_deci is not None else None
@@ -240,6 +248,7 @@ def parse_dumpsys_battery(raw: str) -> dict[str, Any]:
         "scale": scale,
         "voltage_mv": voltage_mv,
         "voltage_v": batt_v,
+        "voltage_needs_precise": voltage_needs_precise,
         "battery_temp_c": batt_temp_c,
         "phone_temp_c": phone_temp_c,
         "status_code": status_code,
@@ -414,6 +423,37 @@ class MonitorState:
         batt = parse_dumpsys_battery(raw)
         extra_raw: list[str] = []
 
+        # When dumpsys reports whole Volts (e.g. `voltage: 4`), fetch exact millivolts
+        # from the latest sticky BATTERY_CHANGED broadcast (`battery_now_voltage_type`)
+        if batt.get("voltage_needs_precise"):
+            try:
+                bc = self._run_adb(
+                    ["-s", active_device["serial"], "shell", "dumpsys", "activity", "broadcasts", "sticky"],
+                    timeout=3.5,
+                )
+                best_seq = -1
+                best_mv = None
+                for line in (bc.stdout or "").splitlines():
+                    mv_m = re.search(r"battery_now_voltage_type=(\d+)", line)
+                    if not mv_m:
+                        continue
+                    v_cand = int(mv_m.group(1))
+                    if not (1000 <= v_cand <= 20000):
+                        continue
+                    seq_m = re.search(r"\bseq=(\d+)\b", line)
+                    seq_n = int(seq_m.group(1)) if seq_m else 0
+                    if seq_n >= best_seq:
+                        best_seq = seq_n
+                        best_mv = v_cand
+                if best_mv is not None:
+                    batt["voltage_mv"] = best_mv
+                    batt["voltage_v"] = round(best_mv / 1000, 3)
+                    if batt["battery_current_ma"] is not None:
+                        batt["net_power_w"] = round((batt["battery_current_ma"] / 1000) * batt["voltage_v"], 2)
+                    extra_raw.append(f"battery_now_voltage_type (exact mV): {best_mv}")
+            except Exception:
+                pass
+
         # Universal fallback #1: standard Android `dumpsys battery get -f current_now`
         # (works across most Android 11+ phones that omit current from dumpsys output)
         if batt["battery_current_ma"] is None:
@@ -430,12 +470,21 @@ class MonitorState:
                             raw_val = int(candidate)
                             if prop_name == "current_average" and raw_val == 0:
                                 continue
-                            # Android BatteryManager current properties are in microamps (uA)
-                            batt["battery_current_ma"] = round(raw_val / 1000)
+                            # Android BatteryManager current_now is usually uA, though some OEMs return mA
+                            if abs(raw_val) > 50_000 or (not batt["is_oplus"] and abs(raw_val) >= 10_000):
+                                ma_val = round(raw_val / 1000)
+                                unit_tag = "uA"
+                            elif batt["is_oplus"] and 0 < abs(raw_val) < 15_000:
+                                ma_val = raw_val
+                                unit_tag = "mA"
+                            else:
+                                ma_val = round(raw_val / 1000)
+                                unit_tag = "uA"
+                            batt["battery_current_ma"] = ma_val
                             batt["current_source"] = f"android_{prop_name}"
                             if batt["voltage_v"] is not None:
                                 batt["net_power_w"] = round((batt["battery_current_ma"] / 1000) * batt["voltage_v"], 2)
-                            extra_raw.append(f"{prop_name} (fallback uA): {raw_val}")
+                            extra_raw.append(f"{prop_name} (fallback {unit_tag}): {raw_val}")
                             break
                 except Exception:
                     pass
